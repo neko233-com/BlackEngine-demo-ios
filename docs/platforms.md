@@ -7,20 +7,50 @@
 ```powershell
 $p = "../BlackEngine-demo-ios"
 
-
 pwsh -NoProfile -File tools/mini-game.ps1 -Project $p -Platform wechat
 pwsh -NoProfile -File tools/mini-game.ps1 -Project $p -Platform douyin
 pwsh -NoProfile -File tools/player.ps1 android -Project $p
 pwsh -NoProfile -File tools/player.ps1 android -Project $p -AppBundle
 pwsh -NoProfile -File tools/player.ps1 ios -Project $p
+# 或一键导出指定平台到 build/export/
+pwsh -NoProfile -File tools/demo-repos.ps1 -Action Export -Repos BlackEngine-demo-ios -Platforms ios
 ```
 
 - 小游戏每次生成新的 `build/wechat-<id>/` 或 `build/douyin-<id>/`；`-OutDir` 必须是不存在的新目录。
 - `player.ps1` 默认输出 `dist/projects/<applicationId>/<target>/`；可用 `-OutDir` 指定新目录。
 - Android 需要 Wang CLI、NDK、JDK、Android SDK；MuMu/真机安装验证另由 `-VerifyInstall` 或平台测试脚本执行。
-- iOS 只生成源码包 `BlackEngine-iOS.zip`（AOT 单元 + Swift UIScene + Metal + XcodeGen 工程描述），不是 IPA。在装好 Xcode/XcodeGen 的 Mac 上解压并归档；真机签名与运行未在仓库内验证。
 - 抖音默认只允许 WebGPU；微信 `backend` 为 `auto`。两者均默认竖屏 `portrait`。
 - 不把 AppID 当密钥；不要在 `minigame.settings.json` 写入任何令牌或私钥。
+
+## iOS 打包（wang-embed + Swift）
+
+当前 Wang 已退役 `--emit-cpp`，BlackEngine 的 iOS sprites 工程改走 `wang-embed` 解释执行纯 Wang 玩法（`pack-ios.ps1` 在无 C++ emitter 时自动选择）。首次需为两个 iOS target 构建静态库（需要 Xcode SDK，必要时先 `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`）：
+
+```bash
+cd ../wang
+cargo build -p wang-embed --release --target aarch64-apple-ios-sim
+cargo build -p wang-embed --release --target aarch64-apple-ios
+```
+
+导出源码包时指定 Wang CLI 与模拟器库（默认也会尝试使用 `../wang/target/aarch64-apple-ios-sim/release/libwang_embed.a`）：
+
+```powershell
+$env:WANG_EXE = "../wang/target/release/wang"
+$env:BE_WANG_EMBED_LIB = "../wang/target/aarch64-apple-ios-sim/release/libwang_embed.a"
+pwsh -NoProfile -File tools/demo-repos.ps1 -Action Export -Repos BlackEngine-demo-ios -Platforms ios
+```
+
+源码包解压后得到 `BlackEngine-iOS.zip`（含 `Player/WangGame.swift`、`gameplay.wanglib`、HD 分层、`game.json`、`Bridge.h`、`libwang_embed.a` 等），不是可直接安装的 IPA。实际构建：
+
+```powershell
+# iOS 模拟器 .app（可直接装进 simctl；模拟器只能安装 .app，不能安装 .ipa）
+pwsh -NoProfile -File tools/ios/build-sim.ps1 -Package <.../BlackEngine-iOS.zip> -Out <sim-out> -Launch -Udid <simulator-udid>
+
+# 真机架构未签名 IPA（Payload/BlackEngine.app，11 MB 左右）
+pwsh -NoProfile -File tools/ios/build-ipa.ps1 -Package <.../BlackEngine-iOS.zip> -Out <ipa-out>
+```
+
+`build-sim.ps1` 使用 `xcrun --sdk iphonesimulator swiftc` 直接编译 Swift，Metal shader 通过打包的 `Player.metal` 在运行时编译（离线 Metal 工具链不可用时也不阻塞）；HD 分层按 `game.settings.json` 的 750x1624 设计分辨率渲染并拉伸到屏幕。模拟器下 `PlayerAudio.play` 禁用 AVAudioEngine，以规避无音频设备主机上的 CoreAudio `SIGABRT`；真机保留音频路径。
 
 ## 配置
 
@@ -39,4 +69,7 @@ pwsh -NoProfile -File tools/player.ps1 ios -Project $p
 | Wang `check` 与 `tests/*.test.wang` 解释器测试 | 可本机执行 |
 | 微信/抖音小游戏导出目录 | 由 BlackEngine `tools/mini-game.ps1` 生成；IDE 与真机另验 |
 | Android APK/AAB 导出 | 由 BlackEngine `tools/player.ps1` 生成；模拟器/真机另验 |
-| iOS 源码包 | 由 BlackEngine `tools/pack-ios.ps1` 生成；Xcode 编译、签名、真机未验证 |
+| iOS 模拟器 `.app` 构建与运行 | 已验证：iPhone 17 Pro（iOS 26.1 模拟器）安装启动，HD 场景/角色渲染，连续截图帧变化 |
+| iOS 源码包 `BlackEngine-iOS.zip` | 由 `demo-repos.ps1 -Action Export -Platforms ios` 生成，约 34.85 MB |
+| iOS 未签名真机 IPA | 由 `build-ipa.ps1` 生成（`BlackEngine-unsigned.ipa`，约 11 MB）；缺少 Apple 签名身份/描述文件，未做真机安装验证 |
+| iOS 模拟器安装 `.ipa` | 不支持：`simctl install` 只接受 `.app`；IPA 需签名后装真机或经侧载工具重签 |

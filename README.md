@@ -7,7 +7,7 @@ BlackEngine 单工程多平台演示：同一份工程源码与资源，同时�
 | 微信小游戏 | `BlackEngine/tools/mini-game.ps1 -Platform wechat` | 本地小游戏工程目录 |
 | 抖音小游戏 | `BlackEngine/tools/mini-game.ps1 -Platform douyin` | 本地小游戏工程目录 |
 | Android | `BlackEngine/tools/player.ps1 android -Project <dir>` | APK（加 `-AppBundle` 导出 AAB） |
-| iOS | `BlackEngine/tools/player.ps1 ios -Project <dir>` | `BlackEngine-iOS.zip` 源码包（不是 IPA） |
+| iOS | `BlackEngine/tools/player.ps1 ios -Project <dir>` | `BlackEngine-iOS.zip` 源码包；经 `tools/ios/build-sim.ps1` 得模拟器 `.app`，经 `tools/ios/build-ipa.ps1` 得未签名 IPA |
 
 它是独立 BlackEngine `demo2d` gameplay 工程（竖屏 750x1624），不是引擎源码树或子模块。依赖由兄弟仓库 `../BlackEngine` 与 `../wang` 提供。
 
@@ -30,7 +30,7 @@ $engine = Join-Path (Split-Path $PWD.Path) 'BlackEngine'
 $project = $PWD.Path
 ```
 
-准备 `pwsh 7.5+`、Node 22+、Wang CLI（或 `WANG_EXE`），小游戏导出另需 Emscripten；iOS 源包只要求 BlackEngine 自带导出脚本，不要求本机 Xcode。iOS 真机归档需 Xcode、XcodeGen、Apple 证书与 Team ID。
+准备 `pwsh 7.5+`、Node 22+、Wang CLI（或 `WANG_EXE`），小游戏导出另需 Emscripten；iOS 导出源包只要求 BlackEngine 自带导出脚本。iOS 实际编译与运行需 Xcode 与 `wang-embed` 的 iOS 静态库（`aarch64-apple-ios-sim`、`aarch64-apple-ios`）；真机安装另需 Apple 签名身份与描述文件。`build-sim.ps1` / `build-ipa.ps1` 直接用 `swiftc` 编译，不强制 XcodeGen。
 
 ```powershell
 # 微信小游戏
