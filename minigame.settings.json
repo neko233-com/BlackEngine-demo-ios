@@ -1,0 +1,41 @@
+{
+  "wechat": {
+    "appid": "wx6ac3f5090a6b99c5",
+    "backend": "auto",
+    "orientation": "portrait",
+    "ui": {
+      "input": "touch",
+      "touch": {
+        "tap": true,
+        "drag": true,
+        "menu": true,
+        "choice": "thirds",
+        "zones": [
+          { "key": "K", "x": 0.02, "y": 0.015, "w": 0.23, "h": 0.115, "label": "lang" }
+        ]
+      }
+    },
+    "projectConfig": {
+      "setting": {
+        "es6": true,
+        "urlCheck": false
+      }
+    }
+  },
+  "douyin": {
+    "backend": "webgpu",
+    "orientation": "portrait",
+    "ui": {
+      "input": "touch",
+      "touch": {
+        "tap": true,
+        "drag": true,
+        "menu": true,
+        "choice": "thirds",
+        "zones": [
+          { "key": "K", "x": 0.02, "y": 0.015, "w": 0.23, "h": 0.115, "label": "lang" }
+        ]
+      }
+    }
+  }
+}

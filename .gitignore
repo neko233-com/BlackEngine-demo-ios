@@ -1,0 +1,8 @@
+/build/
+/dist/
+/target/
+/.wang-tmp/
+/.local-cdn-server/
+*.exe
+*.obj
+*.pdb

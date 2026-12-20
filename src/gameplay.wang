@@ -1,0 +1,2035 @@
+// Brotato-like 2.5D arena demo for the WeChat mini-game vertical loop.
+// 3D-perspective forest clearing built from 2D hand-drawn sprites, 2D light
+// pools and 4 distinct Brotato-style weapons: wand, revolver, knife, fireball.
+// Pure Wang simulation: fixed ticks, deterministic RNG, safe-area layout ABI.
+@version("1")
+
+let W: float64 = 750.0;
+let H: float64 = 1624.0;
+let DT: float64 = 1.0 / 60.0;
+let MAX_ENEMIES: int64 = 64;
+let MAX_BULLETS: int64 = 220;
+let MAX_FX: int64 = 680;
+let MAX_DROPS: int64 = 80;
+let WAVE_FRAMES: int64 = 1800;
+let MIX: int64 = 2147483647;
+let WEAPON_COUNT: int64 = 4;
+
+let WHITE: int64 = 16777215;
+let INK: int64 = 1051177;
+let BG: int64 = 725536;
+let FLOOR_A: int64 = 924203;
+let FLOOR_B: int64 = 857113;
+let GRID: int64 = 2243157;
+let PANEL: int64 = 1186862;
+let PANEL_HI: int64 = 2241100;
+let CYAN: int64 = 3729663;
+let GOLD: int64 = 16761415;
+let RED: int64 = 16730972;
+let GREEN: int64 = 4973450;
+let BOLT: int64 = 6744831;
+let ORANGE: int64 = 16742938;
+let FIRE: int64 = 16730640;
+let LIME: int64 = 8191802;
+let ICE: int64 = 9431295;
+let PURPLE: int64 = 11820287;
+let BLUE: int64 = 3837183;
+let PINK: int64 = 16732120;
+let SMOKE: int64 = 5923960;
+let YELLOW: int64 = 16769098;
+
+pub class InputState {
+    up: bool;
+    down: bool;
+    left: bool;
+    right: bool;
+}
+
+pub class Enemy {
+    x: float64;
+    y: float64;
+    kind: int64;
+    hp: int64;
+    hp_max: int64;
+    r: float64;
+    size: float64;
+    speed: float64;
+    flash: int64;
+    slow: int64;
+    uid: int64;
+    dead: bool;
+}
+
+pub class Bullet {
+    x: float64;
+    y: float64;
+    z: float64;
+    vx: float64;
+    vy: float64;
+    vz: float64;
+    life: int64;
+    age: int64;
+    kind: int64;
+    pierce: int64;
+    size: float64;
+    rgb: int64;
+    dead: bool;
+}
+
+pub class Drop {
+    x: float64;
+    y: float64;
+    z: float64;
+    vz: float64;
+    kind: int64;
+    life: int64;
+    dead: bool;
+}
+
+pub class Fx {
+    x: float64;
+    y: float64;
+    z: float64;
+    vx: float64;
+    vy: float64;
+    vz: float64;
+    life: int64;
+    max_life: int64;
+    size0: float64;
+    size1: float64;
+    rgb: int64;
+    alpha: float64;
+    gravity: float64;
+}
+
+pub class GameState {
+    x: float64;
+    y: float64;
+    facing: int64;
+    moving: int64;
+    hp: int64;
+    max_hp: int64;
+    level: int64;
+    xp: int64;
+    xp_next: int64;
+    wave: int64;
+    wave_frames: int64;
+    score: int64;
+    kills: int64;
+    materials: int64;
+    status: string;
+    shop_mode: int64;
+    frames: int64;
+    seed: int64;
+    spawn_cd: int64;
+    hurt_cd: int64;
+    fire_lvl: int64;
+    shot_count: int64;
+    damage: int64;
+    speed_lvl: int64;
+    magnet_lvl: int64;
+    last_weapon: int64;
+    wcd: List<int64>;
+    cloud_x: float64;
+    cloud_y: float64;
+    cloud_life: int64;
+    cloud_tick: int64;
+    well_x: float64;
+    well_y: float64;
+    well_life: int64;
+    well_tick: int64;
+    enemies: List<Enemy>;
+    bullets: List<Bullet>;
+    drops: List<Drop>;
+    fx: List<Fx>;
+    choices: List<int64>;
+    picks: List<int64>;
+}
+
+pub class Session {
+    state: GameState;
+    speed: int64;
+    info: List<float64>;
+    batch: List<float64>;
+    fxbuf: List<float64>;
+    w: float64;
+    h: float64;
+    safe_top: float64;
+    safe_bottom: float64;
+    safe_left: float64;
+    safe_right: float64;
+    cap_left: float64;
+    cap_top: float64;
+    cap_right: float64;
+    cap_bottom: float64;
+    top_bar_y: float64;
+    arena_top: float64;
+    arena_bottom: float64;
+    dock_y: float64;
+    dock_bottom: float64;
+    lang: int64;
+}
+
+pub class Proof {
+    name: string;
+    hash: int64;
+    wave: int64;
+    kills: int64;
+    level: int64;
+    materials: int64;
+    enemies: int64;
+    bullets: int64;
+    particles: int64;
+    status: string;
+}
+
+fn RandNext(seed: int64) -> int64 {
+    var s = (seed * 1103515245 + 12345) % MIX;
+    if (s < 0) { s = s + MIX; }
+    return s;
+}
+
+fn Absf(v: float64) -> float64 {
+    if (v < 0.0) { return -v; }
+    return v;
+}
+
+fn Dist2(x0: float64, y0: float64, x1: float64, y1: float64) -> float64 {
+    let dx = x0 - x1;
+    let dy = y0 - y1;
+    return dx * dx + dy * dy;
+}
+
+fn SegDist2(px: float64, py: float64, x0: float64, y0: float64, x1: float64, y1: float64) -> float64 {
+    let vx = x1 - x0;
+    let vy = y1 - y0;
+    var t = ((px - x0) * vx + (py - y0) * vy) / (vx * vx + vy * vy + 0.001);
+    if (t < 0.0) { t = 0.0; }
+    if (t > 1.0) { t = 1.0; }
+    let qx = x0 + vx * t;
+    let qy = y0 + vy * t;
+    return Dist2(px, py, qx, qy);
+}
+
+pub fn InputNew(up: bool, down: bool, left: bool, right: bool) -> InputState {
+    return new InputState { up: up, down: down, left: left, right: right };
+}
+
+pub fn InputNone() -> InputState {
+    return new InputState { up: false, down: false, left: false, right: false };
+}
+
+fn NewCooldowns() -> List<int64> {
+    let c: List<int64> = List.New();
+    c.Push(14);
+    c.Push(10);
+    c.Push(22);
+    c.Push(54);
+    return c;
+}
+
+pub fn NewStateSeed(seed: int64) -> GameState {
+    let es: List<Enemy> = List.New();
+    let bs: List<Bullet> = List.New();
+    let ds: List<Drop> = List.New();
+    let fs: List<Fx> = List.New();
+    let opts: List<int64> = List.New();
+    let taken: List<int64> = List.New();
+    return new GameState {
+        x: 375.0, y: 830.0, facing: 1, moving: 0,
+        hp: 120, max_hp: 120,
+        level: 1, xp: 0, xp_next: 240,
+        wave: 1, wave_frames: 0,
+        score: 0, kills: 0, materials: 0,
+        status: "play", shop_mode: 0,
+        frames: 0, seed: seed,
+        spawn_cd: 12, hurt_cd: 0,
+        fire_lvl: 0, shot_count: 1, damage: 1,
+        speed_lvl: 0, magnet_lvl: 0, last_weapon: 0,
+        wcd: NewCooldowns(),
+        cloud_x: 0.0, cloud_y: 0.0, cloud_life: 0, cloud_tick: 0,
+        well_x: 0.0, well_y: 0.0, well_life: 0, well_tick: 0,
+        enemies: es, bullets: bs, drops: ds, fx: fs,
+        choices: opts, picks: taken,
+    };
+}
+
+pub fn NewState() -> GameState {
+    return NewStateSeed(20261220);
+}
+
+fn CloneEnemy(e: Enemy) -> Enemy {
+    return new Enemy { x: e.x, y: e.y, kind: e.kind, hp: e.hp, hp_max: e.hp_max,
+        r: e.r, size: e.size, speed: e.speed, flash: e.flash, slow: e.slow, uid: e.uid, dead: e.dead };
+}
+
+fn CopyState(prev: GameState, advance: bool) -> GameState {
+    var es: List<Enemy> = List.New();
+    var i: int64 = 0;
+    while (i < prev.enemies.Len()) { es.Push(CloneEnemy(prev.enemies.Get(i as int32))); i += 1; }
+    var bs: List<Bullet> = List.New();
+    i = 0;
+    while (i < prev.bullets.Len()) {
+        let b = prev.bullets.Get(i as int32);
+        bs.Push(new Bullet { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz,
+            life: b.life, age: b.age, kind: b.kind, pierce: b.pierce,
+            size: b.size, rgb: b.rgb, dead: b.dead });
+        i += 1;
+    }
+    var ds: List<Drop> = List.New();
+    i = 0;
+    while (i < prev.drops.Len()) {
+        let d = prev.drops.Get(i as int32);
+        ds.Push(new Drop { x: d.x, y: d.y, z: d.z, vz: d.vz, kind: d.kind, life: d.life, dead: d.dead });
+        i += 1;
+    }
+    var fs: List<Fx> = List.New();
+    i = 0;
+    while (i < prev.fx.Len()) {
+        let f = prev.fx.Get(i as int32);
+        if (advance && f.life > 1) {
+            fs.Push(new Fx { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz,
+                life: f.life - 1, max_life: f.max_life, size0: f.size0, size1: f.size1,
+                rgb: f.rgb, alpha: f.alpha, gravity: f.gravity });
+        } else if (!advance && f.life > 0) {
+            fs.Push(new Fx { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz,
+                life: f.life, max_life: f.max_life, size0: f.size0, size1: f.size1,
+                rgb: f.rgb, alpha: f.alpha, gravity: f.gravity });
+        }
+        i += 1;
+    }
+    var opts: List<int64> = List.New();
+    i = 0;
+    while (i < prev.choices.Len()) { opts.Push(prev.choices.Get(i as int32)); i += 1; }
+    var taken: List<int64> = List.New();
+    i = 0;
+    while (i < prev.picks.Len()) { taken.Push(prev.picks.Get(i as int32)); i += 1; }
+    let cds: List<int64> = List.New();
+    i = 0;
+    while (i < prev.wcd.Len()) { cds.Push(prev.wcd.Get(i as int32)); i += 1; }
+    return new GameState {
+        x: prev.x, y: prev.y, facing: prev.facing, moving: prev.moving,
+        hp: prev.hp, max_hp: prev.max_hp,
+        level: prev.level, xp: prev.xp, xp_next: prev.xp_next,
+        wave: prev.wave, wave_frames: prev.wave_frames,
+        score: prev.score, kills: prev.kills, materials: prev.materials,
+        status: prev.status, shop_mode: prev.shop_mode,
+        frames: prev.frames, seed: prev.seed,
+        spawn_cd: prev.spawn_cd, hurt_cd: prev.hurt_cd,
+        fire_lvl: prev.fire_lvl, shot_count: prev.shot_count, damage: prev.damage,
+        speed_lvl: prev.speed_lvl, magnet_lvl: prev.magnet_lvl, last_weapon: prev.last_weapon,
+        wcd: cds,
+        cloud_x: prev.cloud_x, cloud_y: prev.cloud_y, cloud_life: prev.cloud_life, cloud_tick: prev.cloud_tick,
+        well_x: prev.well_x, well_y: prev.well_y, well_life: prev.well_life, well_tick: prev.well_tick,
+        enemies: es, bullets: bs, drops: ds, fx: fs, choices: opts, picks: taken,
+    };
+}
+
+fn PushFx(s: GameState, x: float64, y: float64, z: float64, vx: float64, vy: float64, vz: float64,
+           life: int64, size0: float64, size1: float64, rgb: int64, alpha: float64, gravity: float64) {
+    if (s.fx.Len() >= MAX_FX) { return; }
+    var pz = z;
+    if (pz < 0.0) { pz = 0.0; }
+    if (pz > 1.0) { pz = 1.0; }
+    s.fx.Push(new Fx { x: x, y: y, z: pz, vx: vx, vy: vy, vz: vz,
+        life: life, max_life: life, size0: size0, size1: size1,
+        rgb: rgb, alpha: alpha, gravity: gravity });
+}
+
+fn Burst(s: GameState, x: float64, y: float64, z: float64, count: int64,
+          rgb: int64, speed: float64, life: int64, size0: float64) {
+    var i: int64 = 0;
+    while (i < count) {
+        s.seed = RandNext(s.seed);
+        let ax = ((s.seed % 2001) as float64 - 1000.0) / 1000.0;
+        s.seed = RandNext(s.seed);
+        let ay = ((s.seed % 2001) as float64 - 1000.0) / 1000.0;
+        s.seed = RandNext(s.seed);
+        let az = ((s.seed % 1001) as float64) / 1000.0;
+        let m = speed * (0.35 + ((s.seed % 101) as float64) / 160.0);
+        PushFx(s, x, y, z, ax * m, ay * m, az * m + 90.0,
+            life + (s.seed % 13), size0, size0 * 0.2, rgb, 0.95, 260.0);
+        i += 1;
+    }
+}
+
+fn SpawnLine(s: GameState, x0: float64, y0: float64, z0: float64,
+             x1: float64, y1: float64, z1: float64,
+             steps: int64, rgb: int64, life: int64, size0: float64) {
+    var k: int64 = 0;
+    let dense = steps * 5;
+    while (k <= dense) {
+        let t = (k as float64) / (dense as float64);
+        s.seed = RandNext(s.seed);
+        let jx = ((s.seed % 21) as float64 - 10.0) * 0.4;
+        s.seed = RandNext(s.seed);
+        let jz = (((s.seed % 21) as float64 - 10.0) / 200.0) * Math.Sin(t * 3.14159265);
+        let x = x0 + (x1 - x0) * t + jx * Math.Sin(t * 3.14159265);
+        let y = y0 + (y1 - y0) * t + jx * 0.5 * Math.Sin(t * 3.14159265);
+        let edge = 0.55 + 0.45 * Math.Sin(t * 3.14159265);
+        PushFx(s, x, y, z0 + (z1 - z0) * t + jz,
+            0.0, 0.0, 0.0, life + (k % 3), size0 * edge, size0 * 0.28, rgb, 0.80, 0.0);
+        if (k % 5 == 0) {
+            PushFx(s, x, y, z0 + (z1 - z0) * t, 0.0, 0.0, 0.0,
+                life + 2, size0 * 0.52 * edge, size0 * 0.14, WHITE, 0.72, 0.0);
+        }
+        k += 1;
+    }
+}
+
+fn NearestEnemy(s: GameState) -> int64 {
+    var best: float64 = 999999999.0;
+    var idx: int64 = -1;
+    var i: int64 = 0;
+    while (i < s.enemies.Len()) {
+        let e = s.enemies.Get(i as int32);
+        if (!e.dead) {
+            let d = Dist2(s.x, s.y, e.x, e.y);
+            if (d < best) { best = d; idx = i; }
+        }
+        i += 1;
+    }
+    return idx;
+}
+
+// Each of the 4 weapons locks a different nearby enemy so their projectiles
+// fan out across the arena instead of stacking on the same target.
+fn WeaponTarget(s: GameState, wi: int64) -> int64 {
+    var b0: float64 = 999999999.0;
+    var b1: float64 = 999999999.0;
+    var b2: float64 = 999999999.0;
+    var b3: float64 = 999999999.0;
+    var i0: int64 = -1;
+    var i1: int64 = -1;
+    var i2: int64 = -1;
+    var i3: int64 = -1;
+    var i: int64 = 0;
+    while (i < s.enemies.Len()) {
+        let e = s.enemies.Get(i as int32);
+        if (!e.dead) {
+            let d = Dist2(s.x, s.y, e.x, e.y);
+            if (d < b0) {
+                b3 = b2; i3 = i2; b2 = b1; i2 = i1; b1 = b0; i1 = i0; b0 = d; i0 = i;
+            } else if (d < b1) {
+                b3 = b2; i3 = i2; b2 = b1; i2 = i1; b1 = d; i1 = i;
+            } else if (d < b2) {
+                b3 = b2; i3 = i2; b2 = d; i2 = i;
+            } else if (d < b3) {
+                b3 = d; i3 = i;
+            }
+        }
+        i += 1;
+    }
+    if (wi == 1 && i1 >= 0) { return i1; }
+    if (wi == 2 && i2 >= 0) { return i2; }
+    if (wi == 3 && i3 >= 0) { return i3; }
+    return i0;
+}
+
+fn Visited(seen: List<int64>, idx: int64) -> bool {
+    var i: int64 = 0;
+    while (i < seen.Len()) {
+        if (seen.Get(i as int32) == idx) { return true; }
+        i += 1;
+    }
+    return false;
+}
+
+fn NearestUnvisited(s: GameState, x: float64, y: float64, seen: List<int64>) -> int64 {
+    var best: float64 = 999999999.0;
+    var idx: int64 = -1;
+    var i: int64 = 0;
+    while (i < s.enemies.Len()) {
+        let e = s.enemies.Get(i as int32);
+        if (!e.dead && !Visited(seen, i)) {
+            let d = Dist2(x, y, e.x, e.y);
+            if (d < best) { best = d; idx = i; }
+        }
+        i += 1;
+    }
+    return idx;
+}
+
+fn DamageArea(s: GameState, x: float64, y: float64, radius: float64, dmg: int64) {
+    var i: int64 = 0;
+    while (i < s.enemies.Len()) {
+        let e = s.enemies.Get(i as int32);
+        if (!e.dead) {
+            let rr = radius + e.r * 0.5;
+            if (Dist2(x, y, e.x, e.y) < rr * rr) {
+                DamageEnemy(s, i, dmg);
+            }
+        }
+        i += 1;
+    }
+}
+
+fn SlowArea(s: GameState, x: float64, y: float64, radius: float64, frames: int64) {
+    var i: int64 = 0;
+    while (i < s.enemies.Len()) {
+        let e = s.enemies.Get(i as int32);
+        if (!e.dead && Dist2(x, y, e.x, e.y) < radius * radius) {
+            if (e.slow < frames) { e.slow = frames; }
+        }
+        i += 1;
+    }
+}
+
+fn PickChoices(s: GameState) {
+    s.choices.Clear();
+    var guard: int64 = 0;
+    while (s.choices.Len() < 3 && guard < 24) {
+        s.seed = RandNext(s.seed);
+        let id = 1 + s.seed % 6;
+        var dup: bool = false;
+        var k: int64 = 0;
+        while (k < s.choices.Len()) {
+            if (s.choices.Get(k as int32) == id) { dup = true; }
+            k += 1;
+        }
+        if (!dup) { s.choices.Push(id); }
+        guard += 1;
+    }
+}
+
+fn OpenShop(prev: GameState, mode: int64) -> GameState {
+    var s = CopyState(prev, false);
+    s.status = "shop";
+    s.shop_mode = mode;
+    PickChoices(s);
+    if (mode == 2) { s.materials = s.materials + 12 + s.wave * 4; }
+    return s;
+}
+
+pub fn ChooseUpgrade(prev: GameState, id: int64) -> GameState {
+    var s = CopyState(prev, false);
+    if (s.status != "shop") { return s; }
+    s.picks.Push(id);
+    if (id == 1) { s.fire_lvl = s.fire_lvl + 1; }
+    else if (id == 2) { if (s.shot_count < 4) { s.shot_count = s.shot_count + 1; } }
+    else if (id == 3) { s.damage = s.damage + 1; }
+    else if (id == 4) { s.speed_lvl = s.speed_lvl + 1; }
+    else if (id == 5) { s.max_hp = s.max_hp + 25; s.hp = s.hp + 25; if (s.hp > s.max_hp) { s.hp = s.max_hp; } }
+    else if (id == 6) { s.magnet_lvl = s.magnet_lvl + 1; }
+    s.choices.Clear();
+    s.status = "play";
+    if (s.shop_mode == 2) {
+        s.wave = s.wave + 1;
+        s.wave_frames = 0;
+        s.spawn_cd = 14;
+        s.enemies.Clear();
+        s.bullets.Clear();
+        s.cloud_life = 0;
+        s.well_life = 0;
+    }
+    s.shop_mode = 0;
+    if (s.xp >= s.xp_next) {
+        s.xp = s.xp - s.xp_next;
+        s.xp_next = s.xp_next + 60 + s.level * 20;
+        s.level = s.level + 1;
+        s.status = "shop";
+        s.shop_mode = 1;
+        PickChoices(s);
+    }
+    return s;
+}
+
+fn DamageEnemy(s: GameState, ei: int64, dmg: int64) {
+    let e = s.enemies.Get(ei as int32);
+    if (e.dead) { return; }
+    e.hp = e.hp - dmg;
+    e.flash = 6;
+    if (e.hp <= 0) {
+        e.dead = true;
+        s.kills = s.kills + 1;
+        s.score = s.score + 10 + s.wave * 2;
+        s.materials = s.materials + 1;
+        Burst(s, e.x, e.y, 0.55, 18, 16747050, 300.0, 26, 26.0);
+        if (s.drops.Len() < MAX_DROPS) {
+            s.seed = RandNext(s.seed);
+            var kind: int64 = 0;
+            if (s.seed % 4 == 0) { kind = 1; }
+            s.drops.Push(new Drop { x: e.x, y: e.y, z: 0.35, vz: 120.0, kind: kind, life: 600, dead: false });
+        }
+    } else {
+        Burst(s, e.x, e.y, 0.6, 4, 16761415, 170.0, 14, 16.0);
+    }
+}
+
+fn AimVector(s: GameState, target: Enemy, out: List<float64>) {
+    out.Clear();
+    let tx = target.x - s.x;
+    let ty = target.y - s.y;
+    let d = Math.Sqrt(tx * tx + ty * ty);
+    var ux = 0.0;
+    var uy = -1.0;
+    if (d > 0.001) { ux = tx / d; uy = ty / d; }
+    out.Push(ux);
+    out.Push(uy);
+}
+
+fn AddBullet(s: GameState, x: float64, y: float64, z: float64,
+              vx: float64, vy: float64, vz: float64,
+              life: int64, kind: int64, size: float64, rgb: int64) {
+    if (s.bullets.Len() >= MAX_BULLETS) { return; }
+    s.bullets.Push(new Bullet { x: x, y: y, z: z, vx: vx, vy: vy, vz: vz,
+        life: life, age: 0, kind: kind, pierce: 0, size: size, rgb: rgb, dead: false });
+}
+
+fn FireWeapon(s: GameState, idx: int64, nearest: int64) {
+    let target = s.enemies.Get(nearest as int32);
+    let aim: List<float64> = List.New();
+    AimVector(s, target, aim);
+    let ux = aim.Get(0);
+    let uy = aim.Get(1);
+    let dmg = s.damage;
+    s.last_weapon = idx;
+    var cool: int64 = 30;
+
+    if (idx == 0) {
+        // MAGIC WAND: arcane bolt (sprite HD 28), extra bolts from spread upgrade.
+        let wox = -uy * 22.0;
+        let woy = ux * 22.0;
+        var shots: int64 = 1 + s.shot_count;
+        if (shots > 4) { shots = 4; }
+        var k: int64 = 0;
+        while (k < shots) {
+            let spread = ((k as float64) - ((shots - 1) as float64) * 0.5) * 0.19;
+            let ca = Math.Cos(spread);
+            let sa = Math.Sin(spread);
+            let bx = ux * ca - uy * sa;
+            let by = uy * ca + ux * sa;
+            AddBullet(s, s.x + bx * 40.0 + wox, s.y + by * 40.0 + woy, 0.50,
+                bx * 720.0, by * 720.0, 18.0, 62, 1, 34.0, BOLT);
+            k += 1;
+        }
+        PushFx(s, s.x + ux * 40.0, s.y + uy * 40.0, 0.74, ux * 70.0, uy * 70.0, 45.0,
+            8, 24.0, 5.0, CYAN, 0.65, 0.0);
+        cool = 36 - s.fire_lvl * 3;
+        if (cool < 12) { cool = 12; }
+    } else if (idx == 1) {
+        // REVOLVER: fast hand-drawn brass bullet (HD 29), muzzle flash only.
+        AddBullet(s, s.x + ux * 44.0 + uy * 22.0, s.y + uy * 44.0 - ux * 22.0, 0.46,
+            ux * 1280.0, uy * 1280.0, 8.0, 56, 2, 30.0, YELLOW);
+        PushFx(s, s.x + ux * 44.0, s.y + uy * 44.0, 0.74, ux * 120.0, uy * 120.0, 30.0,
+            7, 28.0, 6.0, YELLOW, 0.85, 0.0);
+        PushFx(s, s.x + ux * 46.0, s.y + uy * 46.0, 0.74, ux * 160.0, uy * 160.0, 20.0,
+            5, 16.0, 4.0, WHITE, 0.75, 0.0);
+        cool = 24 - s.fire_lvl * 2;
+        if (cool < 8) { cool = 8; }
+    } else if (idx == 2) {
+        // THROWING KNIFE: spinning steel dagger (HD 30), clean no-smoke flight.
+        AddBullet(s, s.x + ux * 46.0 - uy * 24.0, s.y + uy * 46.0 + ux * 24.0, 0.45,
+            ux * 640.0, uy * 640.0, 14.0, 72, 3, 36.0, CYAN);
+        cool = 34 - s.fire_lvl * 2;
+        if (cool < 12) { cool = 12; }
+    } else {
+        // FIREBALL: hand-drawn flame comet (HD 31), compact ember burst + AoE.
+        AddBullet(s, s.x + ux * 42.0 + uy * 24.0, s.y + uy * 42.0 - ux * 24.0, 0.50,
+            ux * 520.0, uy * 520.0, 22.0, 96, 4, 52.0, FIRE);
+        PushFx(s, s.x + ux * 42.0, s.y + uy * 42.0, 0.74, ux * 90.0, uy * 90.0, 40.0,
+            8, 28.0, 6.0, ORANGE, 0.75, 0.0);
+        cool = 76 - s.fire_lvl * 4;
+        if (cool < 32) { cool = 32; }
+    }
+    if (idx >= 0 && idx < s.wcd.Len()) { s.wcd.Set(idx as int32, cool); }
+}
+pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
+    var s = CopyState(prev, true);
+    if (s.status != "play") { return s; }
+    s.frames = s.frames + 1;
+    s.wave_frames = s.wave_frames + 1;
+    if (s.hurt_cd > 0) { s.hurt_cd = s.hurt_cd - 1; }
+    if (s.wave_frames >= WAVE_FRAMES) {
+        return OpenShop(s, 2);
+    }
+
+    // Lingering poison cloud.
+    if (s.cloud_life > 0) {
+        s.cloud_life = s.cloud_life - 1;
+        s.cloud_tick = s.cloud_tick - 1;
+        if (s.cloud_tick <= 0) {
+            s.cloud_tick = 18;
+            DamageArea(s, s.cloud_x, s.cloud_y, 150.0, 2);
+            Burst(s, s.cloud_x, s.cloud_y, 0.3, 6, LIME, 150.0, 22, 24.0);
+        }
+        s.seed = RandNext(s.seed);
+        let bx = s.cloud_x + ((s.seed % 201) as float64 - 100.0);
+        s.seed = RandNext(s.seed);
+        let by = s.cloud_y + ((s.seed % 201) as float64 - 100.0);
+        PushFx(s, bx, by, 0.22, 10.0, -12.0, 42.0, 30, 34.0, 12.0, LIME, 0.42, 0.0);
+        s.seed = RandNext(s.seed);
+        let gx = s.cloud_x + ((s.seed % 221) as float64 - 110.0);
+        s.seed = RandNext(s.seed);
+        let gy = s.cloud_y + ((s.seed % 221) as float64 - 110.0);
+        PushFx(s, gx, gy, 0.18, 0.0, 0.0, 24.0, 24, 26.0, 10.0, GREEN, 0.34, 0.0);
+    }
+
+    // Lingering gravity well.
+    if (s.well_life > 0) {
+        s.well_life = s.well_life - 1;
+        s.well_tick = s.well_tick - 1;
+        if (s.well_tick <= 0) {
+            s.well_tick = 16;
+            DamageArea(s, s.well_x, s.well_y, 170.0, 2);
+            Burst(s, s.well_x, s.well_y, 0.4, 7, PURPLE, 190.0, 20, 22.0);
+        }
+        var wpi: int64 = 0;
+        while (wpi < s.enemies.Len()) {
+            let e = s.enemies.Get(wpi as int32);
+            if (!e.dead) {
+                let d2 = Dist2(e.x, e.y, s.well_x, s.well_y);
+                if (d2 < 280.0 * 280.0 && d2 > 4.0) {
+                    let d = Math.Sqrt(d2);
+                    e.x = e.x + (s.well_x - e.x) / d * 190.0 * dt;
+                    e.y = e.y + (s.well_y - e.y) / d * 190.0 * dt;
+                }
+            }
+            wpi += 1;
+        }
+        let ang = (s.frames as float64) * 0.18;
+        PushFx(s, s.well_x + Math.Cos(ang) * 60.0, s.well_y + Math.Sin(ang) * 60.0, 0.5,
+            -Math.Sin(ang) * 210.0, Math.Cos(ang) * 210.0, 0.0, 16, 30.0, 10.0, PURPLE, 0.8, 0.0);
+    }
+
+    var dx: float64 = 0.0;
+    var dy: float64 = 0.0;
+    if (inp.right) { dx = dx + 1.0; }
+    if (inp.left) { dx = dx - 1.0; }
+    if (inp.down) { dy = dy + 1.0; }
+    if (inp.up) { dy = dy - 1.0; }
+    if (dx != 0.0 && dy != 0.0) {
+        dx = dx / 1.41421356;
+        dy = dy / 1.41421356;
+    }
+    if (dx > 0.2) { s.facing = 1; }
+    if (dx < -0.2) { s.facing = -1; }
+    if (dx != 0.0 || dy != 0.0) { s.moving = 1; } else { s.moving = 0; }
+    let move = 340.0 * (1.0 + (s.speed_lvl as float64) * 0.12);
+    var nx = s.x + dx * move * dt;
+    var ny = s.y + dy * move * dt;
+    if (nx < 62.0) { nx = 62.0; }
+    if (nx > 688.0) { nx = 688.0; }
+    if (ny < 380.0) { ny = 380.0; }
+    if (ny > 1340.0) { ny = 1340.0; }
+    s.x = nx;
+    s.y = ny;
+
+    // Spawn wave cluster from the arena edge.
+    s.spawn_cd = s.spawn_cd - 1;
+    if (s.spawn_cd <= 0 && s.enemies.Len() < MAX_ENEMIES) {
+        var count: int64 = 2 + s.wave / 2;
+        if (count > 6) { count = 6; }
+        var n: int64 = 0;
+        while (n < count && s.enemies.Len() < MAX_ENEMIES) {
+            s.seed = RandNext(s.seed);
+            let edge = s.seed % 4;
+            s.seed = RandNext(s.seed);
+            s.seed = RandNext(s.seed);
+            let roll = s.seed % 100;
+            var kind: int64 = 0;
+            var hp: int64 = 6 + s.wave * 2;
+            var r: float64 = 30.0;
+            var size: float64 = 78.0;
+            var spd: float64 = 92.0 + (s.wave as float64) * 4.0;
+            if (roll >= 82) { kind = 1; hp = 18 + s.wave * 4; r = 42.0; size = 116.0; spd = 62.0 + (s.wave as float64) * 3.0; }
+            else if (roll < 24) { kind = 2; hp = 4 + s.wave; r = 24.0; size = 58.0; spd = 150.0 + (s.wave as float64) * 5.0; }
+            var ex = 375.0;
+            var ey = 830.0;
+            s.seed = RandNext(s.seed);
+            if (edge == 0) { ex = 95.0 + ((s.seed % 560) as float64); ey = 390.0; }
+            else if (edge == 1) { ex = 678.0; ey = 390.0 + ((s.seed % 880) as float64); }
+            else if (edge == 2) { ex = 95.0 + ((s.seed % 560) as float64); ey = 1340.0; }
+            else { ex = 72.0; ey = 390.0 + ((s.seed % 880) as float64); }
+            s.enemies.Push(new Enemy { x: ex, y: ey, kind: kind, hp: hp, hp_max: hp,
+                r: r, size: size, speed: spd, flash: 0, slow: 0, uid: s.frames * 7 + n, dead: false });
+            n += 1;
+        }
+        var interval: int64 = 86 - s.wave * 4;
+        if (interval < 20) { interval = 20; }
+        s.spawn_cd = interval;
+    }
+
+    // Enemy chase + slow + contact damage.
+    var ei: int64 = 0;
+    while (ei < s.enemies.Len()) {
+        let e = s.enemies.Get(ei as int32);
+        if (!e.dead) {
+            if (e.flash > 0) { e.flash = e.flash - 1; }
+            var spd = e.speed;
+            if (e.slow > 0) {
+                e.slow = e.slow - 1;
+                spd = spd * 0.45;
+            }
+            let tx = s.x - e.x;
+            let ty = s.y - e.y;
+            let d2 = tx * tx + ty * ty;
+            if (d2 > 1.0) {
+                let inv = 1.0 / Math.Sqrt(d2);
+                e.x = e.x + tx * inv * spd * dt;
+                e.y = e.y + ty * inv * spd * dt;
+            }
+            if (d2 < (e.r + 24.0) * (e.r + 24.0) && s.hurt_cd == 0) {
+                s.hp = s.hp - 8;
+                s.hurt_cd = 42;
+                Burst(s, s.x, s.y, 0.65, 16, 16730972, 220.0, 22, 24.0);
+                e.x = e.x - tx * 0.12;
+                e.y = e.y - ty * 0.12;
+                if (s.hp <= 0) {
+                    s.hp = 0;
+                    s.status = "dead";
+                    return s;
+                }
+            }
+        }
+        ei += 1;
+    }
+
+    // Tick all 4 weapon cooldowns, then fire ready weapons.
+    var wi: int64 = 0;
+    while (wi < s.wcd.Len()) {
+        let cd = s.wcd.Get(wi as int32);
+        if (cd > 0) { s.wcd.Set(wi as int32, cd - 1); }
+        wi += 1;
+    }
+    if (s.enemies.Len() > 0) {
+        wi = 0;
+        while (wi < WEAPON_COUNT) {
+            if (s.wcd.Get(wi as int32) <= 0) {
+                let ni = WeaponTarget(s, wi);
+                if (ni >= 0) { FireWeapon(s, wi, ni); }
+                else { s.wcd.Set(wi as int32, 6); }
+            }
+            wi += 1;
+        }
+    }
+
+    // 3D particle bullets: advance, special motion, collide, explode.
+    var bi: int64 = 0;
+    while (bi < s.bullets.Len()) {
+        let b = s.bullets.Get(bi as int32);
+        b.age = b.age + 1;
+        if (b.kind == 6) {
+            b.z = 0.72 + 0.14 * Math.Sin((b.age as float64) * 0.24);
+            if (b.age > 20) {
+                let tx = s.x - b.x;
+                let ty = s.y - b.y;
+                let d = Math.Sqrt(tx * tx + ty * ty);
+                if (d > 0.001) {
+                    b.vx = tx / d * 760.0;
+                    b.vy = ty / d * 760.0;
+                }
+                if (d < 46.0) { b.dead = true; }
+            }
+        } else if (b.kind == 7) {
+            b.vz = b.vz - 170.0 * dt;
+        } else if (b.kind == 8) {
+            b.z = 0.7 + 0.12 * Math.Sin((b.age as float64) * 0.3);
+        } else if (b.kind == 4 || b.kind == 5) {
+            b.z = 0.72 + 0.06 * Math.Sin((b.age as float64) * 0.2);
+        }
+        b.x = b.x + b.vx * dt;
+        b.y = b.y + b.vy * dt;
+        b.z = b.z + b.vz * dt;
+        if (b.kind != 6 && b.kind != 7 && b.kind != 8) {
+            b.vz = b.vz - 80.0 * dt;
+            if (b.z < 0.52) { b.z = 0.52; b.vz = 30.0; }
+        }
+        if (b.kind == 7) {
+            if (b.z < 0.2) { b.z = 0.2; b.vz = 0.0; }
+        }
+        if (b.pierce > 0) { b.pierce = b.pierce - 1; }
+        b.life = b.life - 1;
+
+        // Clean projectile sprites carry the whole read; no dotted trails.
+        var hit: bool = false;
+        ei = 0;
+        while (ei < s.enemies.Len() && !hit) {
+            let e = s.enemies.Get(ei as int32);
+            if (!e.dead && Dist2(b.x, b.y, e.x, e.y) < (e.r + 14.0) * (e.r + 14.0)) {
+                if (b.kind == 6) {
+                    if (b.pierce == 0) {
+                        DamageEnemy(s, ei, s.damage + 1);
+                        b.pierce = 10;
+                    }
+                } else if (b.kind == 4) {
+                    Burst(s, b.x, b.y, 0.48, 14, ORANGE, 320.0, 24, 24.0);
+                    Burst(s, b.x, b.y, 0.52, 5, SMOKE, 140.0, 30, 28.0);
+                    Burst(s, b.x, b.y, 0.55, 7, FIRE, 250.0, 20, 20.0);
+                    DamageArea(s, b.x, b.y, 135.0, s.damage + 3);
+                    hit = true;
+                } else if (b.kind == 5) {
+                    Burst(s, b.x, b.y, 0.48, 24, FIRE, 340.0, 28, 32.0);
+                    Burst(s, b.x, b.y, 0.5, 12, ORANGE, 250.0, 24, 26.0);
+                    Burst(s, b.x, b.y, 0.28, 14, YELLOW, 190.0, 20, 22.0);
+                    DamageArea(s, b.x, b.y, 108.0, s.damage + 2);
+                    hit = true;
+                } else if (b.kind == 7) {
+                    s.cloud_x = b.x;
+                    s.cloud_y = b.y;
+                    s.cloud_life = 156;
+                    s.cloud_tick = 10;
+                    Burst(s, b.x, b.y, 0.35, 20, LIME, 240.0, 26, 28.0);
+                    DamageArea(s, b.x, b.y, 130.0, s.damage + 1);
+                    hit = true;
+                } else if (b.kind == 8) {
+                    s.well_x = b.x;
+                    s.well_y = b.y;
+                    s.well_life = 144;
+                    s.well_tick = 10;
+                    Burst(s, b.x, b.y, 0.45, 20, PURPLE, 260.0, 26, 28.0);
+                    DamageArea(s, b.x, b.y, 90.0, s.damage + 1);
+                    hit = true;
+                } else {
+                    DamageEnemy(s, ei, s.damage);
+                    hit = true;
+                }
+            }
+            ei += 1;
+        }
+        if (b.kind == 4 && b.life <= 0 && !b.dead) {
+            Burst(s, b.x, b.y, 0.48, 12, ORANGE, 300.0, 22, 22.0);
+            DamageArea(s, b.x, b.y, 135.0, s.damage + 3);
+            b.dead = true;
+        } else if (b.kind == 5 && b.life <= 0 && !b.dead) {
+            Burst(s, b.x, b.y, 0.45, 18, FIRE, 300.0, 24, 30.0);
+            DamageArea(s, b.x, b.y, 108.0, s.damage + 2);
+            b.dead = true;
+        } else if (b.kind == 7 && (b.life <= 0 || b.z <= 0.21) && !b.dead) {
+            s.cloud_x = b.x;
+            s.cloud_y = b.y;
+            s.cloud_life = 156;
+            s.cloud_tick = 10;
+            Burst(s, b.x, b.y, 0.35, 18, LIME, 220.0, 24, 26.0);
+            DamageArea(s, b.x, b.y, 130.0, s.damage + 1);
+            b.dead = true;
+        } else if (b.kind == 8 && b.life <= 0 && !b.dead) {
+            s.well_x = b.x;
+            s.well_y = b.y;
+            s.well_life = 144;
+            s.well_tick = 10;
+            Burst(s, b.x, b.y, 0.45, 18, PURPLE, 240.0, 24, 26.0);
+            DamageArea(s, b.x, b.y, 90.0, s.damage + 1);
+            b.dead = true;
+        }
+        if (hit || b.life <= 0 || b.x < 22.0 || b.x > 728.0 || b.y < 280.0 || b.y > 1430.0) {
+            if (b.kind != 6) { b.dead = true; }
+        }
+        bi += 1;
+    }
+    var nb: List<Bullet> = List.New();
+    bi = 0;
+    while (bi < s.bullets.Len()) {
+        let b = s.bullets.Get(bi as int32);
+        if (!b.dead) { nb.Push(b); }
+        bi += 1;
+    }
+    s.bullets = nb;
+
+    // Remove dead enemies.
+    var ne: List<Enemy> = List.New();
+    ei = 0;
+    while (ei < s.enemies.Len()) {
+        let e = s.enemies.Get(ei as int32);
+        if (!e.dead) { ne.Push(e); }
+        ei += 1;
+    }
+    s.enemies = ne;
+
+    // Drops fall, magnet, pick up.
+    let magnet = 130.0 + (s.magnet_lvl as float64) * 46.0;
+    var di: int64 = 0;
+    while (di < s.drops.Len()) {
+        let d = s.drops.Get(di as int32);
+        d.vz = d.vz - 320.0 * dt;
+        d.z = d.z + d.vz * dt;
+        if (d.z < 0.1) { d.z = 0.1; d.vz = 80.0; }
+        d.life = d.life - 1;
+        let ddx = s.x - d.x;
+        let ddy = s.y - d.y;
+        let dd = ddx * ddx + ddy * ddy;
+        if (dd < magnet * magnet) {
+            let inv = 1.0 / Math.Sqrt(dd + 0.01);
+            d.x = d.x + ddx * inv * 540.0 * dt;
+            d.y = d.y + ddy * inv * 540.0 * dt;
+        }
+        if (dd < 44.0 * 44.0) {
+            d.dead = true;
+            if (d.kind == 1) {
+                s.materials = s.materials + 3;
+                s.score = s.score + 15;
+            } else {
+                s.xp = s.xp + 3;
+                s.score = s.score + 5;
+            }
+            Burst(s, d.x, d.y, 0.35, 5, GREEN, 120.0, 12, 14.0);
+        }
+        if (d.life <= 0) { d.dead = true; }
+        di += 1;
+    }
+    var nd: List<Drop> = List.New();
+    di = 0;
+    while (di < s.drops.Len()) {
+        let d = s.drops.Get(di as int32);
+        if (!d.dead) { nd.Push(d); }
+        di += 1;
+    }
+    s.drops = nd;
+
+    // 3D particles integrate and bounce on the arena floor.
+    var fi: int64 = 0;
+    while (fi < s.fx.Len()) {
+        let f = s.fx.Get(fi as int32);
+        f.vz = f.vz - f.gravity * dt;
+        f.x = f.x + f.vx * dt;
+        f.y = f.y + f.vy * dt;
+        f.z = f.z + f.vz * dt;
+        if (f.z < 0.02) {
+            f.z = 0.02;
+            f.vz = -f.vz * 0.38;
+            f.vx = f.vx * 0.72;
+            f.vy = f.vy * 0.72;
+        }
+        if (f.z > 1.0) { f.z = 1.0; f.vz = -f.vz * 0.3; }
+        fi += 1;
+    }
+
+    if (s.xp >= s.xp_next) { return OpenShop(s, 1); }
+    return s;
+}
+
+pub fn AutoInput(s: GameState) -> InputState {
+    if (s.status != "play") { return InputNone(); }
+    var nearest: int64 = -1;
+    var best: float64 = 999999999.0;
+    var i: int64 = 0;
+    while (i < s.enemies.Len()) {
+        let e = s.enemies.Get(i as int32);
+        let d = Dist2(s.x, s.y, e.x, e.y);
+        if (d < best) { best = d; nearest = i; }
+        i += 1;
+    }
+    if (nearest >= 0 && best < 240.0 * 240.0) {
+        let e = s.enemies.Get(nearest as int32);
+        return InputNew(s.y < e.y, s.y > e.y, s.x < e.x, s.x > e.x);
+    }
+    if (s.y > 880.0) { return InputNew(true, false, false, false); }
+    if (s.y < 780.0) { return InputNew(false, true, false, false); }
+    if (s.x > 420.0) { return InputNew(false, false, true, false); }
+    if (s.x < 330.0) { return InputNew(false, false, false, true); }
+    return InputNone();
+}
+
+pub fn start(speed: int64) -> Session {
+    let info: List<float64> = List.New();
+    while (info.Len() < 68) { info.Push(0.0); }
+    let batch: List<float64> = List.New();
+    let fxbuf: List<float64> = List.New();
+    return new Session { state: NewState(), speed: speed, info: info, batch: batch, fxbuf: fxbuf, w: W, h: H,
+        safe_top: 0.0, safe_bottom: 0.0, safe_left: 0.0, safe_right: 0.0,
+        cap_left: 0.0, cap_top: 0.0, cap_right: 0.0, cap_bottom: 0.0,
+        top_bar_y: 148.0, arena_top: 234.0, arena_bottom: 1440.0,
+        dock_y: 1532.0, dock_bottom: 1600.0, lang: 0 };
+}
+
+// WeChat safe-area + menu capsule layout injection (design pixels).
+pub fn layout(p: Session, top: int64, bottom: int64, left: int64, right: int64,
+              capsuleLeft: int64, capsuleTop: int64, capsuleRight: int64, capsuleBottom: int64) -> int64 {
+    p.safe_top = top as float64;
+    p.safe_bottom = bottom as float64;
+    p.safe_left = left as float64;
+    p.safe_right = right as float64;
+    p.cap_left = capsuleLeft as float64;
+    p.cap_top = capsuleTop as float64;
+    p.cap_right = capsuleRight as float64;
+    p.cap_bottom = capsuleBottom as float64;
+    var band = p.safe_top;
+    if (p.cap_bottom > band) { band = p.cap_bottom; }
+    if (band < 24.0) { band = 84.0; }
+    if (band > p.h * 0.25) { band = p.h * 0.25; }
+    p.top_bar_y = band + 64.0;
+    p.arena_top = p.top_bar_y + 210.0;
+    var bottomPad = p.safe_bottom;
+    if (bottomPad < 16.0) { bottomPad = 24.0; }
+    if (bottomPad > p.h * 0.18) { bottomPad = p.h * 0.18; }
+    p.dock_bottom = p.h - bottomPad;
+    p.dock_y = p.dock_bottom - 68.0;
+    p.arena_bottom = p.dock_y - 100.0;
+    if (p.arena_bottom < p.arena_top + 420.0) { p.arena_bottom = p.arena_top + 420.0; }
+    return 1;
+}
+
+// ---------------------------------------------------------------------------
+// Don't Starve style 2.5D rendering: 2D billboards standing in a 3D-ish forest
+// clearing via depth-sorted screen projection, ground ellipses, 2D light pools
+// and a localized (Chinese default / English) HUD.
+// ---------------------------------------------------------------------------
+
+fn Rgb(r: int64, g: int64, b: int64) -> int64 {
+    return r * 65536 + g * 256 + b;
+}
+
+fn ZhChars() -> string {
+    return "第波等级击杀武器伤害拖拽或移动自开火点切换语言升次完成选择补给极速射全冷却缩减散弹丸额外重型药体迅捷靴子度强化魄生命上限磁力核心拾取范围游戏结束分数新始中英手枪冲锋霰箭筒球术闪电链落雷冰雪风暴回旋镖激光毒雾井";
+}
+
+fn AsciiChars() -> string {
+    return "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ:+-/.%";
+}
+
+fn T(p: Session, zh: string, en: string) -> string {
+    if (p.lang == 0) { return zh; }
+    return en;
+}
+
+pub fn frame(p: Session, ticks: int64, keys: int64) -> List<float64> {
+    if (ticks > 0) {
+        if (keys >= 128) {
+            p.state = NewState();
+        } else if (p.state.status == "shop") {
+            var choice: int32 = -1;
+            if ((keys / 16) % 2 == 1) { choice = 0; }
+            else if ((keys / 32) % 2 == 1) { choice = 1; }
+            else if (keys >= 64) { choice = 2; }
+            if (choice >= 0 && choice < p.state.choices.Len()) {
+                p.state = ChooseUpgrade(p.state, p.state.choices.Get(choice));
+            }
+        } else if (p.state.status == "play") {
+            if (((keys / 16) % 2 == 1) || ((keys / 32) % 2 == 1)) {
+                if (p.lang == 0) { p.lang = 1; } else { p.lang = 0; }
+            }
+            let input = InputNew((keys / 4) % 2 == 1, (keys / 8) % 2 == 1, keys % 2 == 1, (keys / 2) % 2 == 1);
+            var i: int64 = 0;
+            while (i < ticks * p.speed && p.state.status == "play") {
+                p.state = Step(p.state, input, DT);
+                i += 1;
+            }
+        }
+    }
+    let s = p.state;
+    let f = p.info;
+    f.Set(0, s.frames as float64);
+    f.Set(1, s.score as float64);
+    f.Set(2, 0.0);
+    if (s.status == "shop") { f.Set(2, 1.0); }
+    if (s.status == "dead") { f.Set(2, 2.0); }
+    f.Set(3, s.level as float64);
+    f.Set(4, s.x);
+    f.Set(5, s.hp as float64);
+    f.Set(6, s.y);
+    f.Set(7, s.max_hp as float64);
+    f.Set(8, s.kills as float64);
+    f.Set(9, s.xp as float64);
+    f.Set(10, s.xp_next as float64);
+    f.Set(11, s.enemies.Len() as float64);
+    f.Set(12, s.bullets.Len() as float64);
+    f.Set(13, s.drops.Len() as float64);
+    f.Set(14, s.wave as float64);
+    f.Set(15, s.choices.Len() as float64);
+    var j: int32 = 0;
+    while (j < 3) {
+        f.Set(16 + j, 0.0);
+        if (j < s.choices.Len()) { f.Set(16 + j, s.choices.Get(j) as float64); }
+        j += 1;
+    }
+    f.Set(20, s.materials as float64);
+    f.Set(21, s.wave_frames as float64);
+    f.Set(22, WAVE_FRAMES as float64);
+    f.Set(23, s.shop_mode as float64);
+    f.Set(24, s.fx.Len() as float64);
+    f.Set(25, p.top_bar_y);
+    f.Set(26, p.arena_top);
+    f.Set(27, p.arena_bottom);
+    f.Set(28, p.dock_y);
+    f.Set(29, WEAPON_COUNT as float64);
+    f.Set(30, p.lang as float64);
+    f.Set(31, s.last_weapon as float64);
+    return f;
+}
+
+fn draw(p: Session, tile: int64, x: float64, y: float64, w: float64, h: float64, rgb: int64, alpha: float64, angle: float64) {
+    let a = p.batch;
+    a.Push(x / p.w);
+    a.Push(y / p.h);
+    a.Push(w / p.w);
+    a.Push(h / p.h);
+    a.Push(tile as float64);
+    a.Push(rgb as float64);
+    a.Push(alpha);
+    a.Push(angle);
+}
+
+fn rect(p: Session, x: float64, y: float64, w: float64, h: float64, rgb: int64, alpha: float64) {
+    draw(p, 0, x, y, w, h, rgb, alpha, 0.0);
+}
+
+fn panel(p: Session, x: float64, y: float64, w: float64, h: float64, rgb: int64, alpha: float64) {
+    draw(p, 2, x, y, w, h, rgb, alpha, 0.0);
+}
+
+fn icon(p: Session, tile: int64, x: float64, y: float64, size: float64, alpha: float64) {
+    draw(p, tile, x, y, size, size, WHITE, alpha, 0.0);
+}
+
+fn iconTint(p: Session, tile: int64, x: float64, y: float64, size: float64, rgb: int64, alpha: float64) {
+    draw(p, tile, x, y, size, size, rgb, alpha, 0.0);
+}
+
+// Soft radial 2D glow / light pool (tile 216 is a white radial alpha disc).
+fn glow(p: Session, x: float64, y: float64, w: float64, h: float64, rgb: int64, alpha: float64) {
+    draw(p, 216, x, y, w, h, rgb, alpha, 0.0);
+}
+
+fn textWidth(text: string, size: float64) -> float64 {
+    let zs = ZhChars();
+    var w = 0.0;
+    var i: int32 = 0;
+    while (i < text.Len()) {
+        let ch = text.Substr(i, 1);
+        if (zs.IndexOf(ch) >= 0) { w += size * 0.94; }
+        else if (ch == " ") { w += size * 0.36; }
+        else { w += size * 0.66; }
+        i += 1;
+    }
+    return w;
+}
+
+// Mixed UTF-8 (Chinese glyph tiles 96..199) + ASCII bitmap font tiles 32..68.
+fn label(p: Session, text: string, x: float64, y: float64, size: float64, color: int64) {
+    let zs = ZhChars();
+    let asc = AsciiChars();
+    let total = textWidth(text, size);
+    var cx = x - total * 0.5;
+    var i: int32 = 0;
+    while (i < text.Len()) {
+        let ch = text.Substr(i, 1);
+        let zid = zs.IndexOf(ch);
+        if (zid >= 0) {
+            draw(p, 96 + zid, cx + size * 0.47, y, size, size, color, 1.0, 0.0);
+            cx += size * 0.94;
+        } else if (ch == " ") {
+            cx += size * 0.36;
+        } else {
+            let aid = asc.IndexOf(ch);
+            if (aid >= 0) {
+                draw(p, 32 + aid, cx + size * 0.33, y, size, size, color, 1.0, 0.0);
+                cx += size * 0.66;
+            } else {
+                cx += size * 0.4;
+            }
+        }
+        i += 1;
+    }
+}
+
+fn pushParticle(p: Session, x: float64, y: float64, z: float64, size: float64, rgb: int64, alpha: float64) {
+    var pz = z;
+    if (pz < 0.0) { pz = 0.0; }
+    if (pz > 1.0) { pz = 1.0; }
+    var ps = size;
+    if (ps < 0.0) { ps = 0.0; }
+    if (ps > 65536.0) { ps = 65536.0; }
+    var pa = alpha;
+    if (pa < 0.0) { pa = 0.0; }
+    if (pa > 1.0) { pa = 1.0; }
+    let a = p.fxbuf;
+    a.Push(x);
+    a.Push(y);
+    a.Push(pz);
+    a.Push(ps);
+    a.Push(rgb as float64);
+    a.Push(pa);
+    a.Push(0.0);
+    a.Push(0.0);
+}
+
+fn weaponColor(i: int64) -> int64 {
+    if (i == 0) { return BOLT; }
+    if (i == 1) { return YELLOW; }
+    if (i == 2) { return CYAN; }
+    return FIRE;
+}
+fn weaponTile(i: int64) -> int64 {
+    if (i == 0) { return 11; }
+    if (i == 1) { return 10; }
+    if (i == 2) { return 13; }
+    return 14;
+}
+fn weaponNameZh(i: int64) -> string {
+    if (i == 0) { return "魔杖"; }
+    if (i == 1) { return "左轮"; }
+    if (i == 2) { return "飞刀"; }
+    return "火球";
+}
+fn weaponNameEn(i: int64) -> string {
+    if (i == 0) { return "WAND"; }
+    if (i == 1) { return "REVOLVER"; }
+    if (i == 2) { return "KNIFE"; }
+    return "FIREBALL";
+}
+
+// Camera projection: world (x,y) in simulation space -> screen ground point.
+// Far (small y) compresses toward the horizon, near (large y) expands.
+fn projT(y: float64) -> float64 {
+    var t = (y - 220.0) / 1280.0;
+    if (t < 0.0) { t = 0.0; }
+    if (t > 1.0) { t = 1.0; }
+    return t;
+}
+
+fn depthEase(t: float64) -> float64 {
+    return 0.45 * t + 0.55 * t * t;
+}
+
+fn projGround(p: Session, y: float64) -> float64 {
+    let t = projT(y);
+    return p.arena_top + (p.arena_bottom - p.arena_top) * (0.06 + 0.94 * depthEase(t));
+}
+
+fn projX(x: float64, t: float64) -> float64 {
+    return 375.0 + (x - 375.0) * (0.78 + 0.30 * depthEase(t));
+}
+
+fn projScale(t: float64) -> float64 {
+    return 0.62 + 0.64 * depthEase(t);
+}
+
+fn depthScale(p: Session, y: float64) -> float64 {
+    return projScale(projT(y));
+}
+
+fn groundGlow(p: Session, wx: float64, wy: float64, width: float64, rgb: int64, alpha: float64) {
+    let t = projT(wy);
+    let sc = projScale(t);
+    let gx = projX(wx, t);
+    let gy = projGround(p, wy);
+    let w = width * sc;
+    glow(p, gx, gy, w, w * 0.38, rgb, alpha);
+}
+
+// Ground-prop billboard: soft elliptical shadow + upright 2D sprite.
+fn prop(p: Session, tile: int64, wx: float64, wy: float64, baseSize: float64, tint: int64, alpha: float64) {
+    let t = projT(wy);
+    let sc = projScale(t);
+    let gx = projX(wx, t);
+    let gy = projGround(p, wy);
+    let s = baseSize * sc;
+    glow(p, gx, gy, s * 0.76, s * 0.27, Rgb(4,9,7), 0.55);
+    draw(p, tile, gx, gy - s * 0.45, s, s, tint, alpha, 0.0);
+}
+
+fn arena(p: Session) {
+    let top = p.arena_top;
+    let bot = p.arena_bottom;
+    let mid = (top + bot) * 0.5;
+    let hh = bot - top;
+    // Deep forest night backdrop.
+    rect(p, 375.0, top * 0.5, 750.0, top + 4.0, Rgb(17,29,25), 1.0);
+    rect(p, 375.0, (top + bot) * 0.5, 750.0, hh + 4.0, Rgb(8,15,13), 1.0);
+    // Moon haze and horizon mist.
+    glow(p, 375.0, top * 0.52, 440.0, 300.0, Rgb(126,166,176), 0.17);
+    glow(p, 375.0, top + 34.0, 820.0, 160.0, Rgb(48,82,74), 0.55);
+    // Organic clearing ground: layered soft radial blobs instead of flat tiles.
+    glow(p, 375.0, mid + hh * 0.06, 960.0, hh * 0.95, Rgb(40,64,50), 1.0);
+    glow(p, 375.0, mid + hh * 0.08, 810.0, hh * 0.80, Rgb(49,78,59), 0.90);
+    // Mossy hills / dirt patches inside the clearing.
+    glow(p, 220.0, top + hh * 0.76, 430.0, 250.0, Rgb(62,92,66), 0.34);
+    glow(p, 570.0, top + hh * 0.64, 390.0, 220.0, Rgb(34,60,48), 0.46);
+    glow(p, 440.0, top + hh * 0.30, 360.0, 170.0, Rgb(55,74,58), 0.36);
+    // Winding dirt path.
+    glow(p, 365.0, top + hh * 0.88, 320.0, 130.0, Rgb(80,72,52), 0.30);
+    glow(p, 400.0, top + hh * 0.70, 260.0, 108.0, Rgb(84,76,56), 0.24);
+    glow(p, 440.0, top + hh * 0.52, 230.0, 92.0, Rgb(78,73,55), 0.20);
+    glow(p, 482.0, top + hh * 0.36, 200.0, 74.0, Rgb(74,72,56), 0.16);
+    // Dark edge vignette.
+    glow(p, -10.0, mid, 470.0, hh * 1.05, Rgb(4,10,8), 0.86);
+    glow(p, 760.0, mid, 470.0, hh * 1.05, Rgb(4,10,8), 0.86);
+    glow(p, 375.0, top - 8.0, 840.0, 180.0, Rgb(4,10,8), 0.80);
+    glow(p, 375.0, bot + 16.0, 840.0, 210.0, Rgb(4,10,8), 0.80);
+}
+
+fn fireSparks(p: Session, wx: float64, wy: float64) {
+    let s = p.state;
+    let t = projT(wy);
+    let sc = projScale(t);
+    let gx = projX(wx, t);
+    let gy = projGround(p, wy);
+    var k: int64 = 0;
+    while (k < 3) {
+        let ph = (((s.frames * 3 + k * 23) % 70) as float64) / 70.0;
+        let sx = gx + Math.Sin(((s.frames + k * 30) as float64) * 0.11) * 11.0 * sc;
+        let sy = gy - (44.0 + ph * 104.0) * sc;
+        let ss = 15.0 * sc * (1.0 - ph * 0.55);
+        glow(p, sx, sy, ss, ss, YELLOW, 0.55 * (1.0 - ph));
+        k += 1;
+    }
+}
+
+// 2D light pools on the ground before sprites (soft ellipses, flicker).
+fn lights(p: Session) {
+    let s = p.state;
+    let top = p.arena_top;
+    let bot = p.arena_bottom;
+    let mid = (top + bot) * 0.5;
+    let clock = s.frames as float64;
+    // Cool moon wash over the center clearing.
+    groundGlow(p, 375.0, 850.0, 820.0, Rgb(136,168,178), 0.14);
+    // Campfires with warm flickering 2D light pools.
+    let f1 = 0.86 + 0.14 * Math.Sin(clock * 0.27);
+    groundGlow(p, 118.0, 505.0, 500.0 * f1, ORANGE, 0.27);
+    groundGlow(p, 118.0, 505.0, 260.0 * f1, GOLD, 0.25);
+    let f2 = 0.86 + 0.14 * Math.Sin(clock * 0.31 + 1.7);
+    groundGlow(p, 632.0, 548.0, 470.0 * f2, ORANGE, 0.25);
+    groundGlow(p, 632.0, 548.0, 240.0 * f2, GOLD, 0.23);
+    // Cyan player lantern aura + weapon-tinted pulse.
+    groundGlow(p, s.x, s.y, 350.0, CYAN, 0.17);
+    groundGlow(p, s.x, s.y, 220.0, ICE, 0.13);
+    groundGlow(p, s.x, s.y, 270.0 + 26.0 * Math.Sin(clock * 0.5), weaponColor(s.last_weapon), 0.08);
+    // Persistent weapon AoE lighting.
+    if (s.cloud_life > 0) {
+        groundGlow(p, s.cloud_x, s.cloud_y, 380.0, LIME, 0.27);
+        groundGlow(p, s.cloud_x, s.cloud_y, 230.0, GREEN, 0.20);
+    }
+    if (s.well_life > 0) {
+        groundGlow(p, s.well_x, s.well_y, 420.0, PURPLE, 0.32);
+    }
+    // Fireflies drifting across the clearing (2D light motes).
+    var i: int64 = 0;
+    while (i < 9) {
+        let mx = 60.0 + ((i * 137 + s.frames / 3) % 630) as float64;
+        let my = top + 90.0 + ((i * 211 + s.frames) % 520) as float64;
+        let px = 375.0 + (mx - 375.0) * (0.74 + 0.24 * ((my - top) / (bot - top + 1.0)));
+        let pulse = 0.22 + 0.10 * Math.Sin(clock * 0.13 + (i as float64));
+        let ms = 22.0 + ((i % 3) as float64) * 5.0;
+        glow(p, px, my, ms, ms, YELLOW, pulse);
+        i += 1;
+    }
+}
+
+fn decorBack(p: Session) {
+    let s = p.state;
+    let clock = s.frames as float64;
+    // Distant silhouette pine belt at the horizon.
+    var i: int64 = 0;
+    while (i < 13) {
+        let fx = -24.0 + (i as float64) * 66.0 + ((i * 37) % 17) as float64;
+        let fy = 292.0 + (((i * 53) % 34) as float64);
+        let ts = 152.0 + (((i * 7) % 3) as float64) * 16.0;
+        prop(p, 200, fx, fy, ts, Rgb(112,140,134), 1.0);
+        i += 1;
+    }
+    // Mid forest trees framing the clearing edges.
+    prop(p, 200, 10.0, 468.0, 196.0, Rgb(190,210,200), 1.0);
+    prop(p, 200, 24.0, 642.0, 214.0, Rgb(196,216,204), 1.0);
+    prop(p, 200, 4.0, 842.0, 208.0, Rgb(184,204,194), 1.0);
+    prop(p, 200, 18.0, 1042.0, 222.0, Rgb(196,216,204), 1.0);
+    prop(p, 200, 8.0, 1232.0, 232.0, Rgb(188,208,198), 1.0);
+    prop(p, 200, 740.0, 498.0, 204.0, Rgb(192,212,202), 1.0);
+    prop(p, 200, 726.0, 692.0, 218.0, Rgb(196,216,204), 1.0);
+    prop(p, 200, 746.0, 882.0, 212.0, Rgb(186,206,196), 1.0);
+    prop(p, 200, 732.0, 1082.0, 226.0, Rgb(196,216,204), 1.0);
+    prop(p, 200, 742.0, 1272.0, 234.0, Rgb(186,206,196), 1.0);
+    // Two campfires near the upper corners.
+    prop(p, 206, 118.0, 505.0, 120.0, WHITE, 1.0);
+    prop(p, 206, 632.0, 548.0, 112.0, WHITE, 1.0);
+    let t1 = projT(505.0);
+    let s1 = projScale(t1);
+    glow(p, projX(118.0, t1), projGround(p, 505.0) - 62.0 * s1, 118.0 * s1, 118.0 * s1, ORANGE, 0.30 + 0.10 * Math.Sin(clock * 0.27));
+    let t2 = projT(548.0);
+    let s2 = projScale(t2);
+    glow(p, projX(632.0, t2), projGround(p, 548.0) - 58.0 * s2, 110.0 * s2, 110.0 * s2, ORANGE, 0.30 + 0.10 * Math.Sin(clock * 0.31 + 1.7));
+    fireSparks(p, 118.0, 505.0);
+    fireSparks(p, 632.0, 548.0);
+    // Scattered forest floor clutter (grass, flowers, rocks, mushrooms, bushes, logs).
+    i = 0;
+    while (i < 30) {
+        let gx = 40.0 + ((i * 97 + 13) % 664) as float64;
+        let gy = 330.0 + ((i * 173 + 57) % 1040) as float64;
+        let cdx = gx - 375.0;
+        let cdy = gy - 830.0;
+        if (cdx * cdx + cdy * cdy > 120.0 * 120.0) {
+            let m = i % 7;
+            var tile: int64 = 201;
+            var sz = 54.0;
+            var tint = WHITE;
+            if (m == 1) { tile = 208; sz = 44.0; }
+            else if (m == 2) { tile = 202; sz = 58.0; tint = Rgb(196,206,204); }
+            else if (m == 3) { tile = 204; sz = 46.0; }
+            else if (m == 4) { tile = 203; sz = 78.0; tint = Rgb(188,208,196); }
+            else if (m == 5) { tile = 205; sz = 62.0; }
+            else if (m == 6) { tile = 201; sz = 68.0; tint = Rgb(178,202,188); }
+            prop(p, tile, gx, gy, sz, tint, 1.0);
+        }
+        i += 1;
+    }
+}
+
+fn decorFront(p: Session) {
+    // Foreground dark forest framing at the bottom corners (drawn over actors).
+    prop(p, 200, -12.0, 1505.0, 300.0, Rgb(94,122,106), 1.0);
+    prop(p, 200, 762.0, 1512.0, 312.0, Rgb(94,122,106), 1.0);
+    prop(p, 203, 78.0, 1492.0, 112.0, Rgb(112,140,122), 1.0);
+    prop(p, 203, 672.0, 1496.0, 120.0, Rgb(112,140,122), 1.0);
+    prop(p, 201, 142.0, 1482.0, 94.0, Rgb(148,178,156), 1.0);
+    prop(p, 201, 610.0, 1486.0, 98.0, Rgb(148,178,156), 1.0);
+}
+
+// HD layers are 512x1108 with content packed to 488px inside the centered
+// 512x512 box. The quad MUST keep the layer's aspect ratio (512:1108), else
+// the sprite is horizontally stretched / vertically squashed. maxDim is the
+// desired on-screen size of the content's longest side.
+fn drawSprite(p: Session, tile: int64, cx: float64, cy: float64, maxDim: float64, dir: float64, alpha: float64) {
+    let hq = maxDim * (1108.0 / 488.0);
+    let wq = hq * (512.0 / 1108.0);
+    draw(p, tile, cx, cy, wq * dir, hq, WHITE, alpha, 0.0);
+}
+
+fn enemyMaxDim(e: Enemy, se: float64) -> float64 {
+    if (e.kind == 1) { return e.size * se * 1.85; }
+    if (e.kind >= 2) { return e.size * se * 2.15; }
+    return e.size * se * 2.35;
+}
+
+fn drawPlayer(p: Session, s: GameState, bob: float64) {
+    let t = projT(s.y);
+    let sc = projScale(t);
+    let gx = projX(s.x, t);
+    let gy = projGround(p, s.y);
+    let vsz = 236.0 * sc;
+    var fade = 1.0;
+    if (s.hurt_cd % 8 > 3) { fade = 0.45; }
+    let cy = gy - vsz * 0.5 - 2.0 * sc + bob * 1.2;
+    var dir = 1.0;
+    if (s.facing < 0) { dir = -1.0; }
+    // Seedream 5.5 4-frame walk cycle (HD layers 8..11) or idle breathing.
+    var pf: int64 = 1 + ((s.frames / 24) % 2) * 2;
+    if (s.moving != 0) { pf = (s.frames / 3) % 4; }
+    drawSprite(p, 4104 + pf, gx, cy, vsz, dir, fade);
+}
+
+// Projectile sprites share the HD layer layout (512x1108, 488px content box).
+// Rotation follows the 2.5D velocity vector so bullets/knives/fireballs read
+// as real objects instead of abstract particle dots.
+fn drawBullets(p: Session, s: GameState) {
+    if (s.status != "play") { return; }
+    var i: int64 = 0;
+    while (i < s.bullets.Len()) {
+        let b = s.bullets.Get(i as int32);
+        let t = projT(b.y);
+        let sc = projScale(t);
+        let gx = projX(b.x, t);
+        let gy = projGround(p, b.y);
+        var zc = b.z;
+        if (zc < 0.0) { zc = 0.0; }
+        if (zc > 0.96) { zc = 0.96; }
+        let sy = gy - zc * 190.0 * sc;
+        let ps = 0.62 + 0.38 * sc;
+        let ang = Math.Atan2(b.vy, b.vx);
+        var layer: int64 = 28;
+        var dmax = 92.0 * ps;
+        var rot = ang;
+        if (b.kind == 2) {
+            layer = 29;
+            dmax = 76.0 * ps;
+        } else if (b.kind == 3) {
+            layer = 30;
+            dmax = 104.0 * ps;
+            rot = ang + (b.age as float64) * 0.34;
+        } else if (b.kind == 4) {
+            layer = 31;
+            dmax = 112.0 * ps;
+        }
+        let hq = dmax * (1108.0 / 488.0);
+        let wq = hq * (512.0 / 1108.0);
+        draw(p, 4096 + layer, gx, sy, wq, hq, WHITE, 1.0, rot);
+        i += 1;
+    }
+}
+
+fn world(p: Session) {
+    let s = p.state;
+    let clock = (s.frames % 3600) as float64;
+    let bob = Math.Sin(clock * 0.16);
+    // Full-screen hand-drawn gothic clearing backdrop (HD layer 0).
+    draw(p, 4096, 375.0, 812.0, 750.0, 1624.0, WHITE, 1.0, 0.0);
+
+    // Animated campfire (Seedream 5.5 4-frame flame loop, HD layers 24..27),
+    // overlaid on the small brazier painted into the backdrop.
+    let cf: int64 = 4120 + ((s.frames / 4) % 4);
+    drawSprite(p, cf, 593.0, 616.0, 150.0, 1.0, 1.0);
+
+    // Drops sit on the ground (hand-drawn HD pickups).
+    var i: int64 = 0;
+    while (i < s.drops.Len()) {
+        let d = s.drops.Get(i as int32);
+        let td = projT(d.y);
+        let sd = projScale(td);
+        let dx = projX(d.x, td);
+        let gy = projGround(p, d.y);
+        let dmax = 46.0 * sd;
+        let dy = gy - dmax * 0.5 - 8.0 * sd - d.z * 44.0 * sd + bob * 2.0;
+        var dtile: int64 = 4101;
+        if (d.kind == 1) { dtile = 4102; }
+        drawSprite(p, dtile, dx, dy, dmax, 1.0, 1.0);
+        i += 1;
+    }
+
+    // Depth-sort enemies and the player by world y (far -> near).
+    let order: List<int64> = List.New();
+    i = 0;
+    while (i < s.enemies.Len()) { order.Push(i); i += 1; }
+    var a: int64 = 1;
+    while (a < order.Len()) {
+        let key = order.Get(a as int32);
+        let ky = s.enemies.Get(key as int32).y;
+        var b = a - 1;
+        while (b >= 0) {
+            let pb = order.Get(b as int32);
+            if (s.enemies.Get(pb as int32).y <= ky) { break; }
+            order.Set((b + 1) as int32, pb);
+            b -= 1;
+        }
+        order.Set((b + 1) as int32, key);
+        a += 1;
+    }
+
+    var drewPlayer = false;
+    i = 0;
+    while (i < order.Len()) {
+        let ei = order.Get(i as int32);
+        let e = s.enemies.Get(ei as int32);
+        if (!drewPlayer && s.y <= e.y) {
+            drawPlayer(p, s, bob);
+            drewPlayer = true;
+        }
+        let te = projT(e.y);
+        let se = projScale(te);
+        let ex = projX(e.x, te);
+        let gy = projGround(p, e.y);
+        let dmax = enemyMaxDim(e, se);
+        let cy = gy - dmax * 0.5 - 4.0 * se + bob * 1.2;
+        // Seedream 5.5 4-frame enemy cycles: hound 4108..4111, crow 4112..4115, spider 4116..4119.
+        var etile: int64 = 4108 + ((s.frames / 4 + ei) % 4);
+        if (e.kind == 1) { etile = 4112 + ((s.frames / 3 + ei) % 4); }
+        else if (e.kind >= 2) { etile = 4116 + ((s.frames / 6 + ei) % 4); }
+        drawSprite(p, etile, ex, cy, dmax, 1.0, 1.0);
+        i += 1;
+    }
+    if (!drewPlayer) { drawPlayer(p, s, bob); }
+    drawBullets(p, s);
+}
+
+fn shopBorder(i: int32) -> int64 {
+    if (i == 0) { return CYAN; }
+    if (i == 1) { return GOLD; }
+    return GREEN;
+}
+
+fn shopName(id: int64) -> string {
+    if (id == 1) { return "RAPID FIRE"; }
+    if (id == 2) { return "SPREAD SHOT"; }
+    if (id == 3) { return "HEAVY ROUND"; }
+    if (id == 4) { return "SWIFT BOOTS"; }
+    if (id == 5) { return "MAX VITALITY"; }
+    if (id == 6) { return "MAGNET CORE"; }
+    return "SUPPLY";
+}
+
+fn shopDesc(id: int64) -> string {
+    if (id == 1) { return "ALL COOLDOWN -"; }
+    if (id == 2) { return "EXTRA PELLET"; }
+    if (id == 3) { return "ALL DAMAGE +1"; }
+    if (id == 4) { return "MOVE SPEED +12%"; }
+    if (id == 5) { return "MAX HP +25"; }
+    if (id == 6) { return "PICKUP RANGE +46"; }
+    return "";
+}
+
+fn shopNameZh(id: int64) -> string {
+    if (id == 1) { return "极速射击"; }
+    if (id == 2) { return "散射弹丸"; }
+    if (id == 3) { return "重型弹药"; }
+    if (id == 4) { return "迅捷靴子"; }
+    if (id == 5) { return "强化体魄"; }
+    if (id == 6) { return "磁力核心"; }
+    return "补给";
+}
+
+fn shopDescZh(id: int64) -> string {
+    if (id == 1) { return "全武器冷却缩减"; }
+    if (id == 2) { return "额外弹丸"; }
+    if (id == 3) { return "全体伤害+1"; }
+    if (id == 4) { return "移动速度+12%"; }
+    if (id == 5) { return "生命上限+25"; }
+    if (id == 6) { return "拾取范围+46"; }
+    return "";
+}
+
+fn shopIcon(id: int64) -> int64 {
+    if (id == 1) { return 11; }
+    if (id == 2) { return 10; }
+    if (id == 3) { return 13; }
+    if (id == 4) { return 12; }
+    if (id == 5) { return 14; }
+    if (id == 6) { return 15; }
+    return 12;
+}
+
+fn hud(p: Session) {
+    let s = p.state;
+    let ty = p.top_bar_y;
+    let uiDark = Rgb(26,22,20);
+    let uiText = Rgb(243,233,212);
+    let uiMute = Rgb(186,172,148);
+
+    // Safe-band language switch chip (top-left; capsule sits top-right).
+    let band = ty - 64.0;
+    var chipY = band - 24.0;
+    if (chipY < 28.0) { chipY = 28.0; }
+    panel(p, 86.0, chipY, 116.0, 38.0, uiDark, 0.94);
+    panel(p, 86.0, chipY, 106.0, 30.0, PANEL_HI, 0.92);
+    label(p, "中 / EN", 86.0, chipY, 20.0, WHITE);
+
+    // Top bar.
+    panel(p, 375.0, ty, 710.0, 120.0, uiDark, 0.94);
+    rect(p, 375.0, ty - 58.0, 706.0, 4.0, GOLD, 0.62);
+    icon(p, 14, 66.0, ty - 18.0, 44.0, 1.0);
+    rect(p, 270.0, ty - 26.0, 288.0, 24.0, Rgb(56,40,35), 1.0);
+    let hpw = 284.0 * (s.hp as float64) / (s.max_hp as float64);
+    if (hpw > 0.0) { rect(p, 270.0 + (284.0 - hpw) * 0.5, ty - 24.0, hpw, 20.0, RED, 1.0); }
+    label(p, ToString(s.hp) + "/" + ToString(s.max_hp), 270.0, ty - 9.0, 24.0, WHITE);
+
+    var sec = (WAVE_FRAMES - s.wave_frames) / 60;
+    if (sec < 0) { sec = 0; }
+    panel(p, 520.0, ty, 130.0, 76.0, PANEL_HI, 1.0);
+    label(p, T(p, "第" + ToString(s.wave) + "波", "WAVE " + ToString(s.wave)), 520.0, ty - 16.0, 24.0, CYAN);
+    var timer = "";
+    if (sec % 60 < 10) { timer = ToString(sec / 60) + ":0" + ToString(sec % 60); }
+    else { timer = ToString(sec / 60) + ":" + ToString(sec % 60); }
+    label(p, timer, 520.0, ty + 18.0, 26.0, WHITE);
+
+    panel(p, 666.0, ty, 128.0, 76.0, PANEL_HI, 1.0);
+    icon(p, 12, 622.0, ty + 6.0, 30.0, 1.0);
+    label(p, ToString(s.materials), 668.0, ty + 8.0, 26.0, GOLD);
+
+    // Active weapon ticker pill between top bar and arena.
+    panel(p, 375.0, ty + 74.0, 236.0, 30.0, uiDark, 0.88);
+    panel(p, 375.0, ty + 74.0, 228.0, 24.0, weaponColor(s.last_weapon), 0.26);
+    label(p, T(p, "武器 " + weaponNameZh(s.last_weapon), "WEAPON " + weaponNameEn(s.last_weapon)), 375.0, ty + 74.0, 19.0, uiText);
+
+    // Bottom dock with 4-weapon rack.
+    let dy = p.dock_y;
+    panel(p, 375.0, dy, 710.0, 136.0, uiDark, 0.94);
+    rect(p, 375.0, dy - 62.0, 700.0, 3.0, GOLD, 0.5);
+    panel(p, 64.0, dy - 42.0, 96.0, 40.0, CYAN, 0.95);
+    label(p, T(p, "等级" + ToString(s.level), "LV " + ToString(s.level)), 64.0, dy - 42.0, 20.0, INK);
+    var wi: int64 = 0;
+    while (wi < WEAPON_COUNT) {
+        let wx = 165.0 + (wi as float64) * 132.0;
+        let col = weaponColor(wi);
+        panel(p, wx, dy - 42.0, 58.0, 58.0, col, 0.55);
+        icon(p, weaponTile(wi), wx, dy - 42.0, 40.0, 1.0);
+        let cd = s.wcd.Get(wi as int32);
+        var ratio = 1.0 - (cd as float64) / 110.0;
+        if (ratio < 0.0) { ratio = 0.0; }
+        if (ratio > 1.0) { ratio = 1.0; }
+        rect(p, wx, dy - 9.0, 50.0, 5.0, Rgb(54,44,38), 0.9);
+        if (ratio > 0.0) { rect(p, wx - (50.0 - 50.0 * ratio) * 0.5, dy - 9.0, 50.0 * ratio, 5.0, col, 1.0); }
+        wi += 1;
+    }
+
+    rect(p, 375.0, dy + 12.0, 540.0, 16.0, Rgb(54,44,38), 1.0);
+    var xp = 536.0 * (s.xp as float64) / (s.xp_next as float64);
+    if (xp < 0.0) { xp = 0.0; }
+    if (xp > 536.0) { xp = 536.0; }
+    if (xp > 0.0) { rect(p, 107.0 + xp * 0.5, dy + 14.0, xp, 12.0, GREEN, 1.0); }
+    label(p, T(p, "击杀 " + ToString(s.kills), "KILLS " + ToString(s.kills)), 150.0, dy + 36.0, 20.0, uiText);
+    label(p, T(p, "武器4 伤害 " + ToString(s.damage), "ARSENAL 4  DMG " + ToString(s.damage)), 470.0, dy + 36.0, 20.0, GOLD);
+    label(p, T(p, "拖拽或WASD移动 自动开火 点击切语言", "DRAG OR WASD TO MOVE   AUTO FIRE  TAP LANG"), 375.0, dy + 56.0, 17.0, uiMute);
+
+    if (s.status == "play") { return; }
+    rect(p, 375.0, 812.0, 750.0, 1624.0, Rgb(10,10,12), 0.74);
+    if (s.status == "dead") {
+        panel(p, 375.0, 812.0, 630.0, 400.0, uiDark, 0.96);
+        rect(p, 375.0, 622.0, 620.0, 4.0, RED, 0.65);
+        label(p, T(p, "游戏结束", "GAME OVER"), 375.0, 710.0, 52.0, RED);
+        label(p, T(p, "第" + ToString(s.wave) + "波 击杀" + ToString(s.kills), "WAVE " + ToString(s.wave) + "  KILLS " + ToString(s.kills)), 375.0, 790.0, 28.0, uiText);
+        label(p, T(p, "分数 " + ToString(s.score), "SCORE " + ToString(s.score)), 375.0, 846.0, 30.0, GOLD);
+        label(p, T(p, "点击重开", "TAP TO RESTART"), 375.0, 924.0, 24.0, CYAN);
+        return;
+    }
+    if (s.shop_mode == 2) {
+        label(p, T(p, "第" + ToString(s.wave) + "波完成", "WAVE " + ToString(s.wave) + " CLEAR"), 375.0, 430.0, 44.0, GOLD);
+        label(p, T(p, "选择补给", "CHOOSE SUPPLY"), 375.0, 506.0, 28.0, uiText);
+    } else {
+        label(p, T(p, "升级", "LEVEL UP"), 375.0, 430.0, 44.0, CYAN);
+        label(p, T(p, "选择补给", "CHOOSE SUPPLY"), 375.0, 506.0, 28.0, uiText);
+    }
+    var i: int32 = 0;
+    while (i < 3) {
+        let id = s.choices.Get(i) as int32;
+        let x = 145.0 + (i as float64) * 230.0;
+        panel(p, x, 820.0, 204.0, 300.0, shopBorder(i), 1.0);
+        panel(p, x, 820.0, 194.0, 290.0, PANEL, 1.0);
+        panel(p, x, 718.0, 84.0, 48.0, GOLD, 1.0);
+        label(p, ToString(i + 1), x, 718.0, 26.0, INK);
+        icon(p, shopIcon(id), x, 786.0, 96.0, 1.0);
+        var nameSize = 24.0;
+        var descSize = 19.0;
+        if (p.lang == 1) { nameSize = 22.0; descSize = 17.0; }
+        label(p, T(p, shopNameZh(id), shopName(id)), x, 886.0, nameSize, WHITE);
+        label(p, T(p, shopDescZh(id), shopDesc(id)), x, 940.0, descSize, CYAN);
+        i += 1;
+    }
+}
+
+pub fn sprites(p: Session, width: int64, height: int64) -> List<float64> {
+    p.batch.Clear();
+    p.w = width as float64;
+    p.h = height as float64;
+    world(p);
+    return p.batch;
+}
+
+fn uiCmd(p: Session, kind: int64, a: float64, b: float64, c: float64, d: float64,
+         e: float64, f: float64, g: float64, h: float64, i: float64) {
+    let q = p.batch;
+    q.Push(kind as float64);
+    q.Push(a); q.Push(b); q.Push(c); q.Push(d);
+    q.Push(e); q.Push(f); q.Push(g); q.Push(h); q.Push(i);
+}
+
+fn uiPanel(p: Session, x: float64, y: float64, w: float64, h: float64, rgb: int64, style: int64, alpha: float64) {
+    uiCmd(p, 0, x, y, w, h, rgb as float64, style as float64, alpha, 0.0, 0.0);
+}
+
+fn uiText(p: Session, id: int64, a1: float64, a2: float64, x: float64, y: float64,
+           size: float64, rgb: int64, align: int64, bold: int64) {
+    uiCmd(p, 1, id as float64, a1, a2, x, y, size, rgb as float64, align as float64, bold as float64);
+}
+
+fn uiSlot(p: Session, wi: int64, x: float64, y: float64, size: float64, rgb: int64, ratio: float64) {
+    uiCmd(p, 2, wi as float64, x, y, size, rgb as float64, ratio, 0.0, 0.0, 0.0);
+}
+
+fn uiLang(p: Session, x: float64, y: float64, w: float64, h: float64) {
+    uiCmd(p, 3, x, y, w, h, 0.0, 0.0, 0.0, 0.0, 0.0);
+}
+
+fn uiMedal(p: Session, x: float64, y: float64, size: float64, rgb: int64) {
+    uiCmd(p, 4, x, y, size, rgb as float64, 0.0, 0.0, 0.0, 0.0, 0.0);
+}
+
+fn uiBar(p: Session, x: float64, y: float64, w: float64, h: float64, ratio: float64) {
+    var r = ratio;
+    if (r < 0.0) { r = 0.0; }
+    if (r > 1.0) { r = 1.0; }
+    uiCmd(p, 5, x, y, w, h, r, 0.0, 0.0, 0.0, 0.0);
+}
+
+fn buildUI(p: Session) {
+    let s = p.state;
+    let ty = p.top_bar_y;
+    let uiDark = Rgb(26,22,20);
+    let uiText = Rgb(243,233,212);
+    let uiMute = Rgb(186,172,148);
+    // Enemy health bars projected into overlay space.
+    var ei: int64 = 0;
+    while (ei < s.enemies.Len()) {
+        let e = s.enemies.Get(ei as int32);
+        if (e.hp < e.hp_max) {
+            let te = projT(e.y);
+            let se = projScale(te);
+            let ex = projX(e.x, te);
+            let gy = projGround(p, e.y);
+            let dmax = enemyMaxDim(e, se);
+            var bw = dmax * 0.58;
+            if (bw < 34.0) { bw = 34.0; }
+            var barTop = dmax * 0.72;
+            if (e.kind == 1) { barTop = dmax * 1.04; }
+            let by = gy - barTop - 4.0;
+            uiBar(p, ex, by, bw, 8.0, (e.hp as float64) / (e.hp_max as float64));
+        }
+        ei += 1;
+    }
+    // Safe-band language switch (top-left; WeChat capsule is top-right).
+    let band = ty - 64.0;
+    var chipY = band - 24.0;
+    if (chipY < 34.0) { chipY = 34.0; }
+    uiLang(p, 82.0, chipY, 112.0, 40.0);
+
+    // Top bar.
+    uiPanel(p, 375.0, ty, 710.0, 126.0, uiDark, 0, 0.94);
+    uiPanel(p, 375.0, ty - 60.0, 698.0, 3.0, GOLD, 4, 0.55);
+    uiPanel(p, 285.0, ty - 22.0, 310.0, 28.0, Rgb(56,40,35), 3, 1.0);
+    let hpw = 300.0 * (s.hp as float64) / (s.max_hp as float64);
+    if (hpw > 0.0) { uiPanel(p, 285.0, ty - 22.0, hpw, 22.0, RED, 4, 1.0); }
+    uiText(p, 2, s.hp as float64, s.max_hp as float64, 285.0, ty - 22.0, 21.0, WHITE, 1, 1);
+
+    uiPanel(p, 516.0, ty + 2.0, 152.0, 88.0, Rgb(42,34,29), 1, 1.0);
+    uiText(p, 1, s.wave as float64, 0.0, 516.0, ty - 20.0, 25.0, CYAN, 1, 1);
+    var sec = (WAVE_FRAMES - s.wave_frames) / 60;
+    if (sec < 0) { sec = 0; }
+    uiText(p, 20, sec as float64, 0.0, 516.0, ty + 22.0, 27.0, WHITE, 1, 1);
+
+    uiPanel(p, 664.0, ty + 2.0, 130.0, 88.0, Rgb(42,34,29), 1, 1.0);
+    uiText(p, 3, s.materials as float64, 0.0, 664.0, ty + 2.0, 24.0, GOLD, 1, 1);
+
+    // Active weapon pill.
+    uiPanel(p, 375.0, ty + 78.0, 280.0, 32.0, uiDark, 0, 0.88);
+    uiPanel(p, 375.0, ty + 78.0, 270.0, 24.0, weaponColor(s.last_weapon), 2, 0.24);
+    uiText(p, 4, s.last_weapon as float64, 0.0, 375.0, ty + 78.0, 18.0, uiText, 1, 1);
+
+    // Bottom dock + Brotato-style 4 weapon slots.
+    let dy = p.dock_y;
+    uiPanel(p, 375.0, dy, 710.0, 136.0, uiDark, 0, 0.94);
+    uiPanel(p, 375.0, dy - 64.0, 696.0, 3.0, GOLD, 4, 0.5);
+    uiPanel(p, 66.0, dy - 34.0, 98.0, 40.0, CYAN, 2, 0.95);
+    uiText(p, 5, s.level as float64, 0.0, 66.0, dy - 34.0, 19.0, INK, 1, 1);
+    var wi: int64 = 0;
+    while (wi < WEAPON_COUNT) {
+        let wx = 185.0 + (wi as float64) * 128.0;
+        let col = weaponColor(wi);
+        let cd = s.wcd.Get(wi as int32);
+        var ratio = 1.0 - (cd as float64) / 110.0;
+        if (ratio < 0.0) { ratio = 0.0; }
+        if (ratio > 1.0) { ratio = 1.0; }
+        uiSlot(p, wi, wx, dy - 34.0, 60.0, col, ratio);
+        wi += 1;
+    }
+    uiPanel(p, 375.0, dy + 11.0, 560.0, 16.0, Rgb(54,44,38), 3, 1.0);
+    var xp = 552.0 * (s.xp as float64) / (s.xp_next as float64);
+    if (xp < 0.0) { xp = 0.0; }
+    if (xp > 552.0) { xp = 552.0; }
+    if (xp > 0.0) { uiPanel(p, 95.0 + xp * 0.5, dy + 11.0, xp, 12.0, GREEN, 4, 1.0); }
+    uiText(p, 6, s.kills as float64, 0.0, 152.0, dy + 40.0, 18.0, uiText, 1, 0);
+    uiText(p, 7, s.damage as float64, 0.0, 478.0, dy + 40.0, 18.0, GOLD, 1, 0);
+    uiText(p, 8, 0.0, 0.0, 375.0, dy + 57.0, 15.0, uiMute, 1, 0);
+
+    if (s.status == "play") { return; }
+    uiPanel(p, 375.0, 812.0, 750.0, 1624.0, Rgb(10,10,12), 6, 0.74);
+    if (s.status == "dead") {
+        uiPanel(p, 375.0, 812.0, 630.0, 396.0, uiDark, 0, 0.96);
+        uiPanel(p, 375.0, 630.0, 606.0, 3.0, RED, 4, 0.65);
+        uiText(p, 9, 0.0, 0.0, 375.0, 706.0, 50.0, RED, 1, 1);
+        uiText(p, 10, s.wave as float64, s.kills as float64, 375.0, 786.0, 26.0, uiText, 1, 0);
+        uiText(p, 11, s.score as float64, 0.0, 375.0, 846.0, 28.0, GOLD, 1, 1);
+        uiText(p, 12, 0.0, 0.0, 375.0, 922.0, 23.0, CYAN, 1, 1);
+        return;
+    }
+    if (s.shop_mode == 2) {
+        uiText(p, 13, s.wave as float64, 0.0, 375.0, 430.0, 42.0, GOLD, 1, 1);
+    } else {
+        uiText(p, 14, 0.0, 0.0, 375.0, 430.0, 42.0, CYAN, 1, 1);
+    }
+    uiText(p, 15, 0.0, 0.0, 375.0, 506.0, 27.0, uiText, 1, 0);
+    var i: int32 = 0;
+    while (i < 3) {
+        if (i < s.choices.Len()) {
+            let id = s.choices.Get(i);
+            let x = 145.0 + (i as float64) * 230.0;
+            let border = shopBorder(i);
+            uiPanel(p, x, 820.0, 204.0, 300.0, border, 0, 1.0);
+            uiPanel(p, x, 820.0, 192.0, 288.0, Rgb(42,34,28), 1, 1.0);
+            uiPanel(p, x, 700.0, 72.0, 44.0, GOLD, 2, 1.0);
+            uiText(p, 21, (i + 1) as float64, 0.0, x, 700.0, 25.0, INK, 1, 1);
+            uiMedal(p, x, 762.0, 76.0, border);
+            uiText(p, 40 + id, 0.0, 0.0, x, 892.0, 22.0, WHITE, 1, 1);
+            uiText(p, 50 + id, 0.0, 0.0, x, 950.0, 16.0, CYAN, 1, 0);
+        }
+        i += 1;
+    }
+}
+
+pub fn texts(p: Session, width: int64, height: int64) -> List<float64> {
+    p.batch.Clear();
+    p.w = width as float64;
+    p.h = height as float64;
+    buildUI(p);
+    return p.batch;
+}
+
+pub fn particles(p: Session, width: int64, height: int64) -> List<float64> {
+    let s = p.state;
+    let buf = p.fxbuf;
+    buf.Clear();
+    let clock = s.frames as float64;
+    let top = p.arena_top;
+    let bot = p.arena_bottom;
+    let mid = (top + bot) * 0.5;
+    // 2D light pools (additive bloom) over the hand-drawn scene.
+    pushParticle(p, 375.0, mid, 0.2, 900.0, Rgb(126,160,176), 0.05);
+    let f1 = 0.86 + 0.14 * Math.Sin(clock * 0.27);
+    let t1 = projT(505.0);
+    pushParticle(p, projX(118.0, t1), projGround(p, 505.0), 0.3, 440.0 * f1 * projScale(t1), ORANGE, 0.15);
+    pushParticle(p, projX(118.0, t1), projGround(p, 505.0) - 30.0, 0.3, 220.0 * f1 * projScale(t1), GOLD, 0.13);
+    let f2 = 0.86 + 0.14 * Math.Sin(clock * 0.31 + 1.7);
+    let t2 = projT(548.0);
+    pushParticle(p, projX(632.0, t2), projGround(p, 548.0), 0.3, 410.0 * f2 * projScale(t2), ORANGE, 0.14);
+    pushParticle(p, projX(632.0, t2), projGround(p, 548.0) - 30.0, 0.3, 200.0 * f2 * projScale(t2), GOLD, 0.12);
+    let pt = projT(s.y);
+    let ps = projScale(pt);
+    let pgy = projGround(p, s.y);
+    let pgx = projX(s.x, pt);
+    pushParticle(p, pgx, pgy - 20.0, 0.3, 330.0 * ps, CYAN, 0.10);
+    pushParticle(p, pgx, pgy - 10.0, 0.3, 240.0 * ps, weaponColor(s.last_weapon), 0.06);
+    if (s.cloud_life > 0) {
+        let ct = projT(s.cloud_y);
+        pushParticle(p, projX(s.cloud_x, ct), projGround(p, s.cloud_y), 0.25, 340.0 * projScale(ct), LIME, 0.14);
+    }
+    if (s.well_life > 0) {
+        let wt = projT(s.well_y);
+        pushParticle(p, projX(s.well_x, wt), projGround(p, s.well_y), 0.25, 380.0 * projScale(wt), PURPLE, 0.16);
+    }
+    var fi: int64 = 0;
+    while (fi < 9) {
+        let mx = 80.0 + ((fi * 137 + s.frames / 3) % 590) as float64;
+        let my = top + 100.0 + ((fi * 211 + s.frames) % 480) as float64;
+        pushParticle(p, mx, my, 0.4, 22.0, YELLOW, 0.18 + 0.10 * Math.Sin(clock * 0.13 + (fi as float64)));
+        fi += 1;
+    }
+    var i: int64 = 0;
+    i = 0;
+    while (i < s.fx.Len() && buf.Len() < 32760) {
+        let f = s.fx.Get(i as int32);
+        let tl = (f.life as float64) / (f.max_life as float64);
+        let size = f.size1 + (f.size0 - f.size1) * tl;
+        var alpha = f.alpha * tl * 0.72;
+        if (alpha < 0.0) { alpha = 0.0; }
+        if (alpha > 1.0) { alpha = 1.0; }
+        var pz = f.z;
+        if (pz < 0.0) { pz = 0.0; }
+        if (pz > 1.0) { pz = 1.0; }
+        let t = projT(f.y);
+        let sc = projScale(t);
+        let gx = projX(f.x, t);
+        let gy = projGround(p, f.y);
+        let sy = gy - pz * 190.0 * sc;
+        let psize = size * (0.26 + 0.22 * sc);
+        let depth = 0.52 + 0.30 * t;
+        pushParticle(p, gx, sy, depth, psize, f.rgb, alpha);
+        i += 1;
+    }
+    return buf;
+}
+
+pub fn RunProof() -> Proof {
+    var st = NewState();
+    let inp = InputNew(true, false, false, true);
+    var i: int64 = 0;
+    while (i < 540 && st.status == "play") {
+        st = Step(st, inp, DT);
+        i += 1;
+    }
+    let pbuf = start(1);
+    pbuf.state = st;
+    let fx = particles(pbuf, 750, 1624);
+    return new Proof { name: "brotato3d", hash: st.seed, wave: st.wave, kills: st.kills,
+        level: st.level, materials: st.materials, enemies: st.enemies.Len(),
+        bullets: st.bullets.Len(), particles: fx.Len() / 8, status: st.status };
+}
+
+fn Main() {
+    let r = RunProof();
+    Io.Println("brotato3d wave={r.wave} kills={r.kills} level={r.level} enemies={r.enemies} bullets={r.bullets} particles={r.particles} status={r.status}");
+}

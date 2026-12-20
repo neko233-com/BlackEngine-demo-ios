@@ -1,0 +1,39 @@
+import "../src/gameplay.wang" as play;
+@version("1")
+
+@Test
+fn step_and_reset() {
+    let p = play.start(1);
+    let f = play.frame(p, 0, 2);
+    AssertEq(f.Get(0), 0.0);
+    AssertEq(f.Get(2), 0.0);
+    AssertEq(f.Get(4), 375.0);
+    AssertEq(f.Get(6), 830.0);
+    play.frame(p, 8, 2);
+    AssertEq(f.Get(0), 8.0);
+    Assert(f.Get(4) > 380.0);
+    play.frame(p, 1, 128);
+    AssertEq(f.Get(0), 0.0);
+    AssertEq(f.Get(4), 375.0);
+    AssertEq(f.Get(6), 830.0);
+}
+
+@Test
+fn wave_shop_choice_and_batch() {
+    let p = play.start(1);
+    p.state.wave_frames = 1800;
+    let f = play.frame(p, 1, 0);
+    AssertEq(f.Get(2), 1.0);
+    AssertEq(f.Get(15), 3.0);
+    AssertEq(f.Get(23), 2.0);
+    let chosen = p.state.choices.Get(1);
+    let wave_before = p.state.wave;
+    let a = play.sprites(p, 1080, 1920);
+    Assert(a.Len() > 0 && a.Len() <= 65536 && a.Len() % 8 == 0);
+    play.frame(p, 1, 32);
+    AssertEq(p.state.picks.Get(0), chosen);
+    AssertEq(p.state.wave, wave_before + 1);
+    AssertEq(f.Get(2), 0.0);
+    let b = play.sprites(p, 1920, 1080);
+    Assert(b.Len() > 0 && b.Len() <= 65536 && b.Len() % 8 == 0);
+}

@@ -1,0 +1,11 @@
+{
+  "format": "blackengine.project/1",
+  "name": "BlackEngine-demo-ios",
+  "template": "demo2d",
+  "revision": "f60e3906d08d3048f8e6c15f2a6c6b5b81b81edd",
+  "entry": "src/main.wang",
+  "scene": "assets/main.scene",
+  "graph": "assets/game.graph.json",
+  "preview": "assets/preview.png",
+  "gameplay": "src/gameplay.wang"
+}
