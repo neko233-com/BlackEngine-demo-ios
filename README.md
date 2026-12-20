@@ -47,7 +47,7 @@ pwsh -NoProfile -File "$engine/tools/player.ps1" ios -Project $project
 
 - 小游戏默认输出到本仓库 `build/<platform>-<唯一标识>/`；`player.ps1` 默认输出到 `BlackEngine/dist/projects/<applicationId>/<target>/`。
 - 小游戏 `minigame.settings.json` 已配置微信 AppID `wx6ac3f5090a6b99c5`，抖音未绑定 AppID（`localOnly`，可在开发者工具选择本人账号或导出时传 `-AppId`）。不要把密钥写入仓库。
-- iOS 导出的是 Xcode 源码包，解压后按包内 `README`/`archive.ps1` 使用 XcodeGen 与证书归档；未在 Apple 真机验证。详见 `docs/platforms.md`。
+- iOS 导出的是 `BlackEngine-iOS.zip` 源包；用 BlackEngine 的 `tools/ios/build-sim.ps1` 构建模拟器 `.app` 并实测完整 HUD/安全区，用 `tools/ios/build-ipa.ps1` 构建未签名 arm64 IPA。模拟器不能安装 `.ipa`，真机安装需 Apple 签名身份与描述文件；详见 `docs/platforms.md`。
 
 ## 目录
 

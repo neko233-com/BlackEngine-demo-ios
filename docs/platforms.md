@@ -52,6 +52,8 @@ pwsh -NoProfile -File tools/ios/build-ipa.ps1 -Package <.../BlackEngine-iOS.zip>
 
 `build-sim.ps1` 使用 `xcrun --sdk iphonesimulator swiftc` 直接编译 Swift，Metal shader 通过打包的 `Player.metal` 在运行时编译（离线 Metal 工具链不可用时也不阻塞）；HD 分层按 `game.settings.json` 的 750x1624 设计分辨率渲染并拉伸到屏幕。模拟器下 `PlayerAudio.play` 禁用 AVAudioEngine，以规避无音频设备主机上的 CoreAudio `SIGABRT`；真机保留音频路径。
 
+UI 走 `gameplay.texts()` 10-float 命令流：`PlayerUI.swift` 用 CoreGraphics/CoreText 把面板、血条、武器槽、奖章和文本栅格化为设计分辨率纹理，再在 Metal 精灵后合成；安全区通过 `gameplay.layout` 注入，隐藏 iOS 状态栏；左上语言芯片可在中文/英文间切换，死亡界面点击可重开。
+
 ## 配置
 
 `minigame.settings.json` 保存两平台独立配置：
@@ -69,7 +71,7 @@ pwsh -NoProfile -File tools/ios/build-ipa.ps1 -Package <.../BlackEngine-iOS.zip>
 | Wang `check` 与 `tests/*.test.wang` 解释器测试 | 可本机执行 |
 | 微信/抖音小游戏导出目录 | 由 BlackEngine `tools/mini-game.ps1` 生成；IDE 与真机另验 |
 | Android APK/AAB 导出 | 由 BlackEngine `tools/player.ps1` 生成；模拟器/真机另验 |
-| iOS 模拟器 `.app` 构建与运行 | 已验证：iPhone 17 Pro（iOS 26.1 模拟器）安装启动，HD 场景/角色渲染，连续截图帧变化 |
-| iOS 源码包 `BlackEngine-iOS.zip` | 由 `demo-repos.ps1 -Action Export -Platforms ios` 生成，约 34.85 MB |
-| iOS 未签名真机 IPA | 由 `build-ipa.ps1` 生成（`BlackEngine-unsigned.ipa`，约 11 MB）；缺少 Apple 签名身份/描述文件，未做真机安装验证 |
+| iOS 模拟器 `.app` 构建与运行 | 已验证：iPhone 17 Pro（iOS 26.1 模拟器）安装启动，HD 场景/角色渲染，完整 HUD 面板/文字/武器槽/死亡界面，连续截图帧变化 |
+| iOS 源码包 `BlackEngine-iOS.zip` | 由 `demo-repos.ps1 -Action Export -Platforms ios` 生成，约 34.86 MB |
+| iOS 未签名真机 IPA | 由 `build-ipa.ps1` 生成（`BlackEngine-unsigned.ipa`，约 11.07 MB）；缺少 Apple 签名身份/描述文件，未做真机安装验证 |
 | iOS 模拟器安装 `.ipa` | 不支持：`simctl install` 只接受 `.app`；IPA 需签名后装真机或经侧载工具重签 |
