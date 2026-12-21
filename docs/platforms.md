@@ -4,6 +4,8 @@
 
 ## 导出命令（在 BlackEngine 根目录）
 
+> 状态：iOS 导出链路完整可用；微信/抖音/Android 导出依赖的旧 C++ emitter 已退役，对应脚本现会前置报 retired，待迁移 wang-embed 宿主。
+
 ```powershell
 $p = "../BlackEngine-demo-ios"
 
@@ -24,7 +26,7 @@ pwsh -NoProfile -File tools/demo-repos.ps1 -Action Export -Repos BlackEngine-dem
 
 ## iOS 打包（wang-embed + Swift）
 
-当前 Wang 已退役 `--emit-cpp`，BlackEngine 的 iOS sprites 工程改走 `wang-embed` 解释执行纯 Wang 玩法（`pack-ios.ps1` 在无 C++ emitter 时自动选择）。首次需为两个 iOS target 构建静态库（需要 Xcode SDK，必要时先 `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`）：
+当前 Wang 已退役 C++ emitter，BlackEngine 的 iOS sprites 工程只走 `wang-embed` 解释执行纯 Wang 玩法（`pack-ios.ps1` 已删除旧 C++ 分支，非 sprites 工程会直接报错）。首次需为两个 iOS target 构建静态库（需要 Xcode SDK，必要时先 `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`）：
 
 ```bash
 cd ../wang
@@ -43,7 +45,7 @@ pwsh -NoProfile -File tools/demo-repos.ps1 -Action Export -Repos BlackEngine-dem
 源码包解压后得到 `BlackEngine-iOS.zip`（含 `Player/WangGame.swift`、`gameplay.wanglib`、HD 分层、`game.json`、`Bridge.h`、`libwang_embed.a` 等），不是可直接安装的 IPA。实际构建：
 
 ```powershell
-# iOS 模拟器 .app（可直接装进 simctl；模拟器只能安装 .app，不能安装 .ipa）
+# iOS 模拟器 .app（可直接装进 simctl；强制验收：iOS 测试使用 .app，不用 .ipa）
 pwsh -NoProfile -File tools/ios/build-sim.ps1 -Package <.../BlackEngine-iOS.zip> -Out <sim-out> -Launch -Udid <simulator-udid>
 
 # 真机架构未签名 IPA（Payload/BlackEngine.app，11 MB 左右）
@@ -69,9 +71,9 @@ UI 走 `gameplay.texts()` 10-float 命令流：`PlayerUI.swift` 用 CoreGraphics
 | 项目 | 状态 |
 | --- | --- |
 | Wang `check` 与 `tests/*.test.wang` 解释器测试 | 可本机执行 |
-| 微信/抖音小游戏导出目录 | 由 BlackEngine `tools/mini-game.ps1` 生成；IDE 与真机另验 |
-| Android APK/AAB 导出 | 由 BlackEngine `tools/player.ps1` 生成；模拟器/真机另验 |
+| 微信/抖音小游戏导出目录 | 旧 C++ emitter 已退役，`tools/mini-game.ps1` 现前置报 retired；待迁移 wang-embed/wanglib 宿主 |
+| Android APK/AAB 导出 | 旧 C++ emitter 已退役，`tools/player.ps1 android` 现前置报 retired；待迁移 wang-embed 宿主 |
 | iOS 模拟器 `.app` 构建与运行 | 已验证：iPhone 17 Pro（iOS 26.1 模拟器）安装启动，HD 场景/角色渲染，完整 HUD 面板/文字/武器槽/死亡界面，连续截图帧变化 |
 | iOS 源码包 `BlackEngine-iOS.zip` | 由 `demo-repos.ps1 -Action Export -Platforms ios` 生成，约 34.86 MB |
 | iOS 未签名真机 IPA | 由 `build-ipa.ps1` 生成（`BlackEngine-unsigned.ipa`，约 11.07 MB）；缺少 Apple 签名身份/描述文件，未做真机安装验证 |
-| iOS 模拟器安装 `.ipa` | 不支持：`simctl install` 只接受 `.app`；IPA 需签名后装真机或经侧载工具重签 |
+| iOS 模拟器测试（.app） | **唯一验收方式**：`build-sim.ps1` 生成的 `.app` 用 `simctl install` 安装测试；`.ipa` 不是模拟器测试产物 |

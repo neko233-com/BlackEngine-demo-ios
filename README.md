@@ -7,7 +7,7 @@ BlackEngine 单工程多平台演示：同一份工程源码与资源，同时�
 | 微信小游戏 | `BlackEngine/tools/mini-game.ps1 -Platform wechat` | 本地小游戏工程目录 |
 | 抖音小游戏 | `BlackEngine/tools/mini-game.ps1 -Platform douyin` | 本地小游戏工程目录 |
 | Android | `BlackEngine/tools/player.ps1 android -Project <dir>` | APK（加 `-AppBundle` 导出 AAB） |
-| iOS | `BlackEngine/tools/player.ps1 ios -Project <dir>` | `BlackEngine-iOS.zip` 源码包；经 `tools/ios/build-sim.ps1` 得模拟器 `.app`，经 `tools/ios/build-ipa.ps1` 得未签名 IPA |
+| iOS | `BlackEngine/tools/player.ps1 ios -Project <dir>` | `BlackEngine-iOS.zip` 源码包；经 `tools/ios/build-sim.ps1` 得模拟器 `.app`（**iOS 测试使用 `.app`，不是 `.ipa`**）；`tools/ios/build-ipa.ps1` 仅用于分离的未签名真机 IPA |
 
 它是独立 BlackEngine `demo2d` gameplay 工程（竖屏 750x1624），不是引擎源码树或子模块。依赖由兄弟仓库 `../BlackEngine` 与 `../wang` 提供。
 
@@ -47,7 +47,7 @@ pwsh -NoProfile -File "$engine/tools/player.ps1" ios -Project $project
 
 - 小游戏默认输出到本仓库 `build/<platform>-<唯一标识>/`；`player.ps1` 默认输出到 `BlackEngine/dist/projects/<applicationId>/<target>/`。
 - 小游戏 `minigame.settings.json` 已配置微信 AppID `wx6ac3f5090a6b99c5`，抖音未绑定 AppID（`localOnly`，可在开发者工具选择本人账号或导出时传 `-AppId`）。不要把密钥写入仓库。
-- iOS 导出的是 `BlackEngine-iOS.zip` 源包；用 BlackEngine 的 `tools/ios/build-sim.ps1` 构建模拟器 `.app` 并实测完整 HUD/安全区，用 `tools/ios/build-ipa.ps1` 构建未签名 arm64 IPA。模拟器不能安装 `.ipa`，真机安装需 Apple 签名身份与描述文件；详见 `docs/platforms.md`。
+- iOS 导出的是 `BlackEngine-iOS.zip` 源包；用 BlackEngine 的 `tools/ios/build-sim.ps1` 构建模拟器 `.app` 并实测完整 HUD/安全区；**iOS 测试一律使用 `.app`，不使用 `.ipa`**。`tools/ios/build-ipa.ps1` 只构建未签名 arm64 IPA，真机安装需 Apple 签名身份与描述文件；详见 `docs/platforms.md`。
 
 ## 目录
 
