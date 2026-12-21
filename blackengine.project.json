@@ -7,5 +7,11 @@
   "scene": "assets/main.scene",
   "graph": "assets/game.graph.json",
   "preview": "assets/preview.png",
-  "gameplay": "src/gameplay.wang"
+  "gameplay": "src/gameplay.wang",
+  "platformModules": {
+    "wechat": true,
+    "douyin": true,
+    "android": true,
+    "ios": true
+  }
 }
