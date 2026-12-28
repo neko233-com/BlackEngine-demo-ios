@@ -1,3 +1,4 @@
+import "Logger.wang" as Logger;
 // BlackEngine-Demo2D - standalone, deterministic Vampire-Survivors-style demo.
 // Pure Wang: software cel/anime raster via Anime.wang, explicit seed RNG,
 // fixed-Clock (dt accumulated) simulation. No wall clock, no random global,
@@ -771,19 +772,19 @@ pub fn RunDemo(verbose: bool) -> VSReport {
     };
 
     if (verbose) {
-        Io.Println("demo2d score={s.score} kills={s.kills} level={s.level} time={s.time} status={s.status} frames={s.frames}");
+        Logger.Info("demo2d score={s.score} kills={s.kills} level={s.level} time={s.time} status={s.status} frames={s.frames}");
         var k: int64 = 0;
         while (k < report.frames.Len()) {
             let p = report.frames.Get(k as int32);
-            Io.Println("proof {p.name} path={p.path} hash={p.hash} non_black={p.non_black} status={p.status} score={p.score} kills={p.kills} level={p.level} enemies={p.enemies} bullets={p.bullets} gems={p.gems} levels={p.levels} outline={p.outline} palette={p.palette} png_ok={p.png_ok}");
+            Logger.Info("proof {p.name} path={p.path} hash={p.hash} non_black={p.non_black} status={p.status} score={p.score} kills={p.kills} level={p.level} enemies={p.enemies} bullets={p.bullets} gems={p.gems} levels={p.levels} outline={p.outline} palette={p.palette} png_ok={p.png_ok}");
             k += 1;
         }
-        Io.Println("demo2d hash_stable={stable} replay_mid={h2_mid} replay_end={h2_end}");
+        Logger.Info("demo2d hash_stable={stable} replay_mid={h2_mid} replay_end={h2_end}");
     }
     return report;
 }
 
 fn main() {
     let r = RunDemo(true);
-    Io.Println("demo2d done score={r.score} kills={r.kills} level={r.level} time={r.time} hash_stable={r.hash_stable} proofs={r.frames.Len()}");
+    Logger.Info("demo2d done score={r.score} kills={r.kills} level={r.level} time={r.time} hash_stable={r.hash_stable} proofs={r.frames.Len()}");
 }
