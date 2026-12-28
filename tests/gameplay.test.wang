@@ -1,10 +1,31 @@
 import "../src/gameplay.wang" as play;
-@version("1")
+@Version("1")
+
+@Test
+fn SessionBuffersAndLogger() {
+    play.PlayerLogs(14);
+    play.start(1);
+    AssertEq(play.PlayerLogs(15), "");
+    let p = play.start(2);
+    AssertEq(play.PlayerLogs(14), "[BE:debug] gameplay.start speed=2\n");
+    AssertEq(play.PlayerLogs(14), "");
+    let commands = p.batch;
+    let effects = p.fxbuf;
+    play.frame(p, 0, 0);
+    play.texts(p, 750, 1624);
+    Assert(commands.Len() > 0 && commands.Len() % 10 == 0);
+    play.particles(p, 750, 1624);
+    Assert(effects.Len() > 0 && effects.Len() % 8 == 0);
+    AssertEq(p.info.Get(0), 0.0);
+}
 
 @Test
 fn step_and_reset() {
     let p = play.start(1);
-    let f = play.frame(p, 0, 2);
+    AssertEq(play.FrameApiVersion(), 2);
+    let f = p.info;
+    AssertEq(f.Len(), 68);
+    play.frame(p, 0, 2);
     AssertEq(f.Get(0), 0.0);
     AssertEq(f.Get(2), 0.0);
     AssertEq(f.Get(4), 375.0);
@@ -22,18 +43,21 @@ fn step_and_reset() {
 fn wave_shop_choice_and_batch() {
     let p = play.start(1);
     p.state.wave_frames = 1800;
-    let f = play.frame(p, 1, 0);
+    let f = p.info;
+    play.frame(p, 1, 0);
     AssertEq(f.Get(2), 1.0);
     AssertEq(f.Get(15), 3.0);
     AssertEq(f.Get(23), 2.0);
     let chosen = p.state.choices.Get(1);
     let wave_before = p.state.wave;
-    let a = play.sprites(p, 1080, 1920);
+    let a = p.batch;
+    play.sprites(p, 1080, 1920);
     Assert(a.Len() > 0 && a.Len() <= 65536 && a.Len() % 8 == 0);
     play.frame(p, 1, 32);
     AssertEq(p.state.picks.Get(0), chosen);
     AssertEq(p.state.wave, wave_before + 1);
     AssertEq(f.Get(2), 0.0);
-    let b = play.sprites(p, 1920, 1080);
-    Assert(b.Len() > 0 && b.Len() <= 65536 && b.Len() % 8 == 0);
+    a.Clear();
+    play.sprites(p, 1920, 1080);
+    Assert(a.Len() > 0 && a.Len() <= 65536 && a.Len() % 8 == 0);
 }

@@ -2,27 +2,23 @@
 
 本仓库是 BlackEngine 单一工程多平台演示：`blackengine.project.json` 的 `template` 为 `demo2d`，`gameplay` 指向 `src/gameplay.wang`，启动场景 `assets/main.scene`。同一个工程目录可直接交给 `mini-game.ps1`（微信/抖音）与 `player.ps1`（Android/iOS），不需要为平台复制工程。
 
-## 导出命令（在 BlackEngine 根目录）
+## 用 Full 检查和导出
 
-> 状态：iOS 导出链路完整可用；微信/抖音/Android 导出依赖的旧 C++ emitter 已退役，对应脚本现会前置报 retired，待迁移 wang-embed 宿主。
+在桌面 Full 根目录运行以下命令，示例工程放在同级目录。先在下载中心按需安装 Wang 和 iOS 运行库。选择一个尚不存在的输出目录。
 
-```powershell
-$p = "../BlackEngine-demo-ios"
-
-pwsh -NoProfile -File tools/mini-game.ps1 -Project $p -Platform wechat
-pwsh -NoProfile -File tools/mini-game.ps1 -Project $p -Platform douyin
-pwsh -NoProfile -File tools/player.ps1 android -Project $p
-pwsh -NoProfile -File tools/player.ps1 android -Project $p -AppBundle
-pwsh -NoProfile -File tools/player.ps1 ios -Project $p
-# 或一键导出指定平台到 build/export/
-pwsh -NoProfile -File tools/demo-repos.ps1 -Action Export -Repos BlackEngine-demo-ios -Platforms ios
+```sh
+./be check ../BlackEngine-demo-ios
+./be build ../BlackEngine-demo-ios ../DemoDesktop
+./be player ios ../BlackEngine-demo-ios ../DemoXcode
 ```
 
-- 小游戏每次生成新的 `build/wechat-<id>/` 或 `build/douyin-<id>/`；`-OutDir` 必须是不存在的新目录。
-- `player.ps1` 默认输出 `dist/projects/<applicationId>/<target>/`；可用 `-OutDir` 指定新目录。
-- Android 需要 Wang CLI、NDK、JDK、Android SDK；MuMu/真机安装验证另由 `-VerifyInstall` 或平台测试脚本执行。
-- 抖音默认只允许 WebGPU；微信 `backend` 为 `auto`。两者均默认竖屏 `portrait`。
-- 不把 AppID 当密钥；不要在 `minigame.settings.json` 写入任何令牌或私钥。
+`DemoXcode/BlackEngine-iOS.zip` 是 Xcode 工程。签名、编译和设备安装需要 macOS、Xcode 及相应开发配置。下文保留项目专用宿主的实现说明，实际导出内容以所用引擎版本为准。
+
+### 玩法接口
+
+玩法已迁到 Frame API 2。原先从函数返回值取数据的调用方需要在调用后读取会话缓冲。`frame` 写入 `session.info` 的 68 项数据，`sprites` 与 `texts` 复用 `session.batch`，分别以 8 项和 10 项为一组。绘制文字前请先消费精灵数据。`particles` 写入 `session.fxbuf`，每组 8 项。
+
+`logger.settings.json` 默认关闭 debug 和 DebugConsole。宿主在创建会话前用 `PlayerLogs(mask)` 设置四级开关，帧结束后再次读取并清空日志。日志不参与模拟。
 
 ## iOS 打包（wang-embed + Swift）
 
