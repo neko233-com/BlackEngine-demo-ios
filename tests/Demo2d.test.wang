@@ -12,10 +12,12 @@ const DT: float64 = 1.0 / 60.0;
 
 @Test
 fn StepIsPureAndSeedDriven() {
-    var s0 = demo.NewStateSeed(777);
-    var a = s0;
-    var b = demo.NewStateSeed(777);
-    var i: int64 = 0;
+    const s0 = demo.NewStateSeed(777);
+    const first = demo.BotInput(s0);
+    var a = demo.Step(s0, first, DT);
+    var b = demo.Step(demo.NewStateSeed(777), first, DT);
+    var i: int64 = 1;
+
     while (i < 240) {
         const inp = demo.BotInput(a);
         a = demo.Step(a, inp, DT);

@@ -85,6 +85,20 @@ pub class GameState {
     gems: List<Gem>;
     choices: List<int64>;
     picks: List<int64>;
+
+    fn DamageEnemy(ei: int64, dmg: int64) {
+        const e = self.enemies.Get(ei as int32);
+        e.hp = e.hp - dmg;
+        if (e.hp <= 0) {
+            self.kills = self.kills + 1;
+            self.score = self.score + 10;
+            self.seed = RandNext(self.seed);
+            var gk: int64 = 0;
+            if (self.seed % 7 == 0) { gk = 1; }
+            self.gems.Push(new Gem { x: e.x, y: e.y, kind: gk });
+            if (self.lifesteal > 0 && self.hp < self.max_hp) { self.hp = self.hp + self.lifesteal; }
+        }
+    }
 }
 
 pub class Camera {
@@ -264,20 +278,6 @@ fn DirTo(dx: float64, dy: float64) -> float64 {
     return 100.0 / m;
 }
 
-fn DamageEnemy(s: GameState, ei: int64, dmg: int64) {
-    const e = s.enemies.Get(ei as int32);
-    e.hp = e.hp - dmg;
-    if (e.hp <= 0) {
-        s.kills = s.kills + 1;
-        s.score = s.score + 10;
-        s.seed = RandNext(s.seed);
-        var gk: int64 = 0;
-        if (s.seed % 7 == 0) { gk = 1; }
-        s.gems.Push(new Gem { x: e.x, y: e.y, kind: gk });
-        if (s.lifesteal > 0 && s.hp < s.max_hp) { s.hp = s.hp + s.lifesteal; }
-    }
-}
-
 // One pure simulation step: (state, input, dt) -> new state. prev untouched.
 pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     var s = CopyState(prev, true);
@@ -414,7 +414,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
         while (ei < s.enemies.Len() && !hit) {
             const e = s.enemies.Get(ei as int32);
             if (Dist2(b.x, b.y, e.x, e.y) < 30.0) {
-                DamageEnemy(s, ei, 1);
+                s.DamageEnemy(ei, 1);
                 hit = true;
             }
             ei += 1;
@@ -440,7 +440,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
             while (ei < s.enemies.Len()) {
                 const e = s.enemies.Get(ei as int32);
                 if (e.cd == 0 && Dist2(ox, oy, e.x, e.y) < 49.0) {
-                    DamageEnemy(s, ei, 1);
+                    s.DamageEnemy(ei, 1);
                     e.cd = 12;
                 }
                 ei += 1;
@@ -702,8 +702,8 @@ pub fn RunDemo(verbose: bool) -> VSReport {
     var proofs: List<FrameProof> = List.New();
     proofs.Push(MakeProof("start", start_path, start, s));
 
-    var mid = start;
-    var end = start;
+    var midHash = start.hash;
+    var endHash = start.hash;
     var mid_at: int64 = -1;
     var end_at: int64 = -1;
     var f: int64 = 0;
@@ -716,19 +716,22 @@ pub fn RunDemo(verbose: bool) -> VSReport {
 
         if (mid_at < 0 && s.time >= 5.0 && s.enemies.Len() >= 4
                 && s.bullets.Len() > 0 && s.gems.Len() > 0) {
-            mid = Render(s, pal);
+            const mid = Render(s, pal);
+            midHash = mid.hash;
             SavePng(mid, mid_path);
             mid_at = f;
             proofs.Push(MakeProof("mid", mid_path, mid, s));
         }
         if (mid_at < 0 && f >= 600 && s.enemies.Len() >= 3) {
-            mid = Render(s, pal);
+            const mid = Render(s, pal);
+            midHash = mid.hash;
             SavePng(mid, mid_path);
             mid_at = f;
             proofs.Push(MakeProof("mid", mid_path, mid, s));
         }
         if (end_at < 0 && ((s.status == "upgrade" && s.level >= 2) || s.status == "dead")) {
-            end = Render(s, pal);
+            const end = Render(s, pal);
+            endHash = end.hash;
             SavePng(end, end_path);
             end_at = f;
             proofs.Push(MakeProof("end", end_path, end, s));
@@ -737,13 +740,15 @@ pub fn RunDemo(verbose: bool) -> VSReport {
     }
     if (mid_at < 0) {
         mid_at = f;
-        mid = Render(s, pal);
+        const mid = Render(s, pal);
+        midHash = mid.hash;
         SavePng(mid, mid_path);
         proofs.Push(MakeProof("mid", mid_path, mid, s));
     }
     if (end_at < 0) {
         end_at = f;
-        end = Render(s, pal);
+        const end = Render(s, pal);
+        endHash = end.hash;
         SavePng(end, end_path);
         proofs.Push(MakeProof("end", end_path, end, s));
     }
@@ -763,7 +768,7 @@ pub fn RunDemo(verbose: bool) -> VSReport {
         if (g == mid_at) { h2_mid = Render(s2, pal).hash; }
         if (g == end_at) { h2_end = Render(s2, pal).hash; }
     }
-    const stable = start.hash == h2_start && mid.hash == h2_mid && end.hash == h2_end;
+    const stable = start.hash == h2_start && midHash == h2_mid && endHash == h2_end;
 
     const report = new VSReport {
         frames: proofs,
