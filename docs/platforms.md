@@ -33,7 +33,7 @@ cargo build -p wang-embed --release --target aarch64-apple-ios
 导出源码包时指定 Wang CLI 与模拟器库（默认也会尝试使用 `../wang/target/aarch64-apple-ios-sim/release/libwang_embed.a`）：
 
 ```powershell
-$env:WANG_EXE = "../wang/target/release/wang"
+$env:WANG_EXE = (Get-Command wang -CommandType Application | Select-Object -First 1).Source
 $env:BE_WANG_EMBED_LIB = "../wang/target/aarch64-apple-ios-sim/release/libwang_embed.a"
 pwsh -NoProfile -File tools/demo-repos.ps1 -Action Export -Repos BlackEngine-demo-ios -Platforms ios
 ```

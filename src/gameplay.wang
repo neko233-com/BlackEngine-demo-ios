@@ -5,39 +5,39 @@ import "Logger.wang" as Logger;
 // Pure Wang simulation: fixed ticks, deterministic RNG, safe-area layout ABI.
 @Version("1")
 
-let W: float64 = 750.0;
-let H: float64 = 1624.0;
-let DT: float64 = 1.0 / 60.0;
-let MAX_ENEMIES: int64 = 64;
-let MAX_BULLETS: int64 = 220;
-let MAX_FX: int64 = 680;
-let MAX_DROPS: int64 = 80;
-let WAVE_FRAMES: int64 = 1800;
-let MIX: int64 = 2147483647;
-let WEAPON_COUNT: int64 = 4;
+const W: float64 = 750.0;
+const H: float64 = 1624.0;
+const DT: float64 = 1.0 / 60.0;
+const MAX_ENEMIES: int64 = 64;
+const MAX_BULLETS: int64 = 220;
+const MAX_FX: int64 = 680;
+const MAX_DROPS: int64 = 80;
+const WAVE_FRAMES: int64 = 1800;
+const MIX: int64 = 2147483647;
+const WEAPON_COUNT: int64 = 4;
 
-let WHITE: int64 = 16777215;
-let INK: int64 = 1051177;
-let BG: int64 = 725536;
-let FLOOR_A: int64 = 924203;
-let FLOOR_B: int64 = 857113;
-let GRID: int64 = 2243157;
-let PANEL: int64 = 1186862;
-let PANEL_HI: int64 = 2241100;
-let CYAN: int64 = 3729663;
-let GOLD: int64 = 16761415;
-let RED: int64 = 16730972;
-let GREEN: int64 = 4973450;
-let BOLT: int64 = 6744831;
-let ORANGE: int64 = 16742938;
-let FIRE: int64 = 16730640;
-let LIME: int64 = 8191802;
-let ICE: int64 = 9431295;
-let PURPLE: int64 = 11820287;
-let BLUE: int64 = 3837183;
-let PINK: int64 = 16732120;
-let SMOKE: int64 = 5923960;
-let YELLOW: int64 = 16769098;
+const WHITE: int64 = 16777215;
+const INK: int64 = 1051177;
+const BG: int64 = 725536;
+const FLOOR_A: int64 = 924203;
+const FLOOR_B: int64 = 857113;
+const GRID: int64 = 2243157;
+const PANEL: int64 = 1186862;
+const PANEL_HI: int64 = 2241100;
+const CYAN: int64 = 3729663;
+const GOLD: int64 = 16761415;
+const RED: int64 = 16730972;
+const GREEN: int64 = 4973450;
+const BOLT: int64 = 6744831;
+const ORANGE: int64 = 16742938;
+const FIRE: int64 = 16730640;
+const LIME: int64 = 8191802;
+const ICE: int64 = 9431295;
+const PURPLE: int64 = 11820287;
+const BLUE: int64 = 3837183;
+const PINK: int64 = 16732120;
+const SMOKE: int64 = 5923960;
+const YELLOW: int64 = 16769098;
 
 pub class InputState {
     up: bool;
@@ -148,7 +148,7 @@ pub class GameState {
 
     fn AddFx(x: float64, y: float64, z: float64, vx: float64, vy: float64, vz: float64,
                life: int64, size0: float64, size1: float64, rgb: int64, alpha: float64, gravity: float64) {
-        let s = self;
+        const s = self;
         if (s.fx.Len() >= MAX_FX) { return; }
         var pz = z;
         if (pz < 0.0) { pz = 0.0; }
@@ -160,16 +160,16 @@ pub class GameState {
 
     fn EmitBurst(x: float64, y: float64, z: float64, count: int64,
               rgb: int64, speed: float64, life: int64, size0: float64) {
-        let s = self;
+        const s = self;
         var i: int64 = 0;
         while (i < count) {
             s.seed = RandNext(s.seed);
-            let ax = ((s.seed % 2001) as float64 - 1000.0) / 1000.0;
+            const ax = ((s.seed % 2001) as float64 - 1000.0) / 1000.0;
             s.seed = RandNext(s.seed);
-            let ay = ((s.seed % 2001) as float64 - 1000.0) / 1000.0;
+            const ay = ((s.seed % 2001) as float64 - 1000.0) / 1000.0;
             s.seed = RandNext(s.seed);
-            let az = ((s.seed % 1001) as float64) / 1000.0;
-            let m = speed * (0.35 + ((s.seed % 101) as float64) / 160.0);
+            const az = ((s.seed % 1001) as float64) / 1000.0;
+            const m = speed * (0.35 + ((s.seed % 101) as float64) / 160.0);
             PushFx(s, x, y, z, ax * m, ay * m, az * m + 90.0,
                 life + (s.seed % 13), size0, size0 * 0.2, rgb, 0.95, 260.0);
             i += 1;
@@ -179,18 +179,18 @@ pub class GameState {
     fn EmitLine(x0: float64, y0: float64, z0: float64,
                  x1: float64, y1: float64, z1: float64,
                  steps: int64, rgb: int64, life: int64, size0: float64) {
-        let s = self;
+        const s = self;
         var k: int64 = 0;
-        let dense = steps * 5;
+        const dense = steps * 5;
         while (k <= dense) {
-            let t = (k as float64) / (dense as float64);
+            const t = (k as float64) / (dense as float64);
             s.seed = RandNext(s.seed);
-            let jx = ((s.seed % 21) as float64 - 10.0) * 0.4;
+            const jx = ((s.seed % 21) as float64 - 10.0) * 0.4;
             s.seed = RandNext(s.seed);
-            let jz = (((s.seed % 21) as float64 - 10.0) / 200.0) * Math.Sin(t * 3.14159265);
-            let x = x0 + (x1 - x0) * t + jx * Math.Sin(t * 3.14159265);
-            let y = y0 + (y1 - y0) * t + jx * 0.5 * Math.Sin(t * 3.14159265);
-            let edge = 0.55 + 0.45 * Math.Sin(t * 3.14159265);
+            const jz = (((s.seed % 21) as float64 - 10.0) / 200.0) * Math.Sin(t * 3.14159265);
+            const x = x0 + (x1 - x0) * t + jx * Math.Sin(t * 3.14159265);
+            const y = y0 + (y1 - y0) * t + jx * 0.5 * Math.Sin(t * 3.14159265);
+            const edge = 0.55 + 0.45 * Math.Sin(t * 3.14159265);
             PushFx(s, x, y, z0 + (z1 - z0) * t + jz,
                 0.0, 0.0, 0.0, life + (k % 3), size0 * edge, size0 * 0.28, rgb, 0.80, 0.0);
             if (k % 5 == 0) {
@@ -202,10 +202,10 @@ pub class GameState {
     }
 
     fn ApplySlow(x: float64, y: float64, radius: float64, frames: int64) {
-        let s = self;
+        const s = self;
         var i: int64 = 0;
         while (i < s.enemies.Len()) {
-            let e = s.enemies.Get(i as int32);
+            const e = s.enemies.Get(i as int32);
             if (!e.dead && Dist2(x, y, e.x, e.y) < radius * radius) {
                 if (e.slow < frames) { e.slow = frames; }
             }
@@ -214,12 +214,12 @@ pub class GameState {
     }
 
     fn RollChoices() {
-        let s = self;
+        const s = self;
         s.choices.Clear();
         var guard: int64 = 0;
         while (s.choices.Len() < 3 && guard < 24) {
             s.seed = RandNext(s.seed);
-            let id = 1 + s.seed % 6;
+            const id = 1 + s.seed % 6;
             var dup: bool = false;
             var k: int64 = 0;
             while (k < s.choices.Len()) {
@@ -232,8 +232,8 @@ pub class GameState {
     }
 
     fn HitEnemy(ei: int64, dmg: int64) {
-        let s = self;
-        let e = s.enemies.Get(ei as int32);
+        const s = self;
+        const e = s.enemies.Get(ei as int32);
         if (e.dead) { return; }
         e.hp = e.hp - dmg;
         e.flash = 6;
@@ -257,35 +257,35 @@ pub class GameState {
     fn EmitBullet(x: float64, y: float64, z: float64,
                   vx: float64, vy: float64, vz: float64,
                   life: int64, kind: int64, size: float64, rgb: int64) {
-        let s = self;
+        const s = self;
         if (s.bullets.Len() >= MAX_BULLETS) { return; }
         s.bullets.Push(new Bullet { x: x, y: y, z: z, vx: vx, vy: vy, vz: vz,
             life: life, age: 0, kind: kind, pierce: 0, size: size, rgb: rgb, dead: false });
     }
 
     fn Fire(idx: int64, nearest: int64) {
-        let s = self;
-        let target = s.enemies.Get(nearest as int32);
-        let aim = AimVector(s, target);
-        let ux = aim.Get(0);
-        let uy = aim.Get(1);
-        let dmg = s.damage;
+        const s = self;
+        const target = s.enemies.Get(nearest as int32);
+        const aim = AimVector(s, target);
+        const ux = aim.Get(0);
+        const uy = aim.Get(1);
+        const dmg = s.damage;
         s.last_weapon = idx;
         var cool: int64 = 30;
 
         if (idx == 0) {
             // MAGIC WAND: arcane bolt (sprite HD 28), extra bolts from spread upgrade.
-            let wox = -uy * 22.0;
-            let woy = ux * 22.0;
+            const wox = -uy * 22.0;
+            const woy = ux * 22.0;
             var shots: int64 = 1 + s.shot_count;
             if (shots > 4) { shots = 4; }
             var k: int64 = 0;
             while (k < shots) {
-                let spread = ((k as float64) - ((shots - 1) as float64) * 0.5) * 0.19;
-                let ca = Math.Cos(spread);
-                let sa = Math.Sin(spread);
-                let bx = ux * ca - uy * sa;
-                let by = uy * ca + ux * sa;
+                const spread = ((k as float64) - ((shots - 1) as float64) * 0.5) * 0.19;
+                const ca = Math.Cos(spread);
+                const sa = Math.Sin(spread);
+                const bx = ux * ca - uy * sa;
+                const by = uy * ca + ux * sa;
                 AddBullet(s, s.x + bx * 40.0 + wox, s.y + by * 40.0 + woy, 0.50,
                     bx * 720.0, by * 720.0, 18.0, 62, 1, 34.0, BOLT);
                 k += 1;
@@ -348,7 +348,7 @@ pub class Session {
 
     fn ApplyLayout(top: int64, bottom: int64, left: int64, right: int64,
                   capsuleLeft: int64, capsuleTop: int64, capsuleRight: int64, capsuleBottom: int64) -> int64 {
-        let p = self;
+        const p = self;
         p.safe_top = top as float64;
         p.safe_bottom = bottom as float64;
         p.safe_left = left as float64;
@@ -374,7 +374,7 @@ pub class Session {
     }
 
     fn Advance(ticks: int64, keys: int64) {
-        let p = self;
+        const p = self;
         if (ticks > 0) {
             if (keys >= 128) {
                 p.state = NewState();
@@ -390,7 +390,7 @@ pub class Session {
                 if (((keys / 16) % 2 == 1) || ((keys / 32) % 2 == 1)) {
                     if (p.lang == 0) { p.lang = 1; } else { p.lang = 0; }
                 }
-                let input = InputNew((keys / 4) % 2 == 1, (keys / 8) % 2 == 1, keys % 2 == 1, (keys / 2) % 2 == 1);
+                const input = InputNew((keys / 4) % 2 == 1, (keys / 8) % 2 == 1, keys % 2 == 1, (keys / 2) % 2 == 1);
                 var i: int64 = 0;
                 while (i < ticks * p.speed && p.state.status == "play") {
                     p.state = Step(p.state, input, DT);
@@ -398,8 +398,8 @@ pub class Session {
                 }
             }
         }
-        let s = p.state;
-        let f = p.info;
+        const s = p.state;
+        const f = p.info;
         f.Set(0, s.frames as float64);
         f.Set(1, s.score as float64);
         f.Set(2, 0.0);
@@ -439,8 +439,8 @@ pub class Session {
     }
 
     fn DrawTile(tile: int64, x: float64, y: float64, w: float64, h: float64, rgb: int64, alpha: float64, angle: float64) {
-        let p = self;
-        let a = p.batch;
+        const p = self;
+        const a = p.batch;
         a.Push(x / p.w);
         a.Push(y / p.h);
         a.Push(w / p.w);
@@ -452,7 +452,7 @@ pub class Session {
     }
 
     fn EmitParticle(x: float64, y: float64, z: float64, size: float64, rgb: int64, alpha: float64) {
-        let p = self;
+        const p = self;
         var pz = z;
         if (pz < 0.0) { pz = 0.0; }
         if (pz > 1.0) { pz = 1.0; }
@@ -462,7 +462,7 @@ pub class Session {
         var pa = alpha;
         if (pa < 0.0) { pa = 0.0; }
         if (pa > 1.0) { pa = 1.0; }
-        let a = p.fxbuf;
+        const a = p.fxbuf;
         a.Push(x);
         a.Push(y);
         a.Push(pz);
@@ -474,7 +474,7 @@ pub class Session {
     }
 
     fn BuildSprites(width: int64, height: int64) {
-        let p = self;
+        const p = self;
         p.batch.Clear();
         p.w = width as float64;
         p.h = height as float64;
@@ -483,15 +483,15 @@ pub class Session {
 
     fn EmitUi(kind: int64, a: float64, b: float64, c: float64, d: float64,
              e: float64, f: float64, g: float64, h: float64, i: float64) {
-        let p = self;
-        let q = p.batch;
+        const p = self;
+        const q = p.batch;
         q.Push(kind as float64);
         q.Push(a); q.Push(b); q.Push(c); q.Push(d);
         q.Push(e); q.Push(f); q.Push(g); q.Push(h); q.Push(i);
     }
 
     fn TextBatch(width: int64, height: int64) {
-        let p = self;
+        const p = self;
         p.batch.Clear();
         p.w = width as float64;
         p.h = height as float64;
@@ -499,64 +499,64 @@ pub class Session {
     }
 
     fn ParticleBatch(width: int64, height: int64) {
-        let p = self;
-        let s = p.state;
-        let buf = p.fxbuf;
+        const p = self;
+        const s = p.state;
+        const buf = p.fxbuf;
         buf.Clear();
-        let clock = s.frames as float64;
-        let top = p.arena_top;
-        let bot = p.arena_bottom;
-        let mid = (top + bot) * 0.5;
+        const clock = s.frames as float64;
+        const top = p.arena_top;
+        const bot = p.arena_bottom;
+        const mid = (top + bot) * 0.5;
         // 2D light pools (additive bloom) over the hand-drawn scene.
         pushParticle(p, 375.0, mid, 0.2, 900.0, Rgb(126,160,176), 0.05);
-        let f1 = 0.86 + 0.14 * Math.Sin(clock * 0.27);
-        let t1 = projT(505.0);
+        const f1 = 0.86 + 0.14 * Math.Sin(clock * 0.27);
+        const t1 = projT(505.0);
         pushParticle(p, projX(118.0, t1), projGround(p, 505.0), 0.3, 440.0 * f1 * projScale(t1), ORANGE, 0.15);
         pushParticle(p, projX(118.0, t1), projGround(p, 505.0) - 30.0, 0.3, 220.0 * f1 * projScale(t1), GOLD, 0.13);
-        let f2 = 0.86 + 0.14 * Math.Sin(clock * 0.31 + 1.7);
-        let t2 = projT(548.0);
+        const f2 = 0.86 + 0.14 * Math.Sin(clock * 0.31 + 1.7);
+        const t2 = projT(548.0);
         pushParticle(p, projX(632.0, t2), projGround(p, 548.0), 0.3, 410.0 * f2 * projScale(t2), ORANGE, 0.14);
         pushParticle(p, projX(632.0, t2), projGround(p, 548.0) - 30.0, 0.3, 200.0 * f2 * projScale(t2), GOLD, 0.12);
-        let pt = projT(s.y);
-        let ps = projScale(pt);
-        let pgy = projGround(p, s.y);
-        let pgx = projX(s.x, pt);
+        const pt = projT(s.y);
+        const ps = projScale(pt);
+        const pgy = projGround(p, s.y);
+        const pgx = projX(s.x, pt);
         pushParticle(p, pgx, pgy - 20.0, 0.3, 330.0 * ps, CYAN, 0.10);
         pushParticle(p, pgx, pgy - 10.0, 0.3, 240.0 * ps, weaponColor(s.last_weapon), 0.06);
         if (s.cloud_life > 0) {
-            let ct = projT(s.cloud_y);
+            const ct = projT(s.cloud_y);
             pushParticle(p, projX(s.cloud_x, ct), projGround(p, s.cloud_y), 0.25, 340.0 * projScale(ct), LIME, 0.14);
         }
         if (s.well_life > 0) {
-            let wt = projT(s.well_y);
+            const wt = projT(s.well_y);
             pushParticle(p, projX(s.well_x, wt), projGround(p, s.well_y), 0.25, 380.0 * projScale(wt), PURPLE, 0.16);
         }
         var fi: int64 = 0;
         while (fi < 9) {
-            let mx = 80.0 + ((fi * 137 + s.frames / 3) % 590) as float64;
-            let my = top + 100.0 + ((fi * 211 + s.frames) % 480) as float64;
+            const mx = 80.0 + ((fi * 137 + s.frames / 3) % 590) as float64;
+            const my = top + 100.0 + ((fi * 211 + s.frames) % 480) as float64;
             pushParticle(p, mx, my, 0.4, 22.0, YELLOW, 0.18 + 0.10 * Math.Sin(clock * 0.13 + (fi as float64)));
             fi += 1;
         }
         var i: int64 = 0;
         i = 0;
         while (i < s.fx.Len() && buf.Len() < 32760) {
-            let f = s.fx.Get(i as int32);
-            let tl = (f.life as float64) / (f.max_life as float64);
-            let size = f.size1 + (f.size0 - f.size1) * tl;
+            const f = s.fx.Get(i as int32);
+            const tl = (f.life as float64) / (f.max_life as float64);
+            const size = f.size1 + (f.size0 - f.size1) * tl;
             var alpha = f.alpha * tl * 0.72;
             if (alpha < 0.0) { alpha = 0.0; }
             if (alpha > 1.0) { alpha = 1.0; }
             var pz = f.z;
             if (pz < 0.0) { pz = 0.0; }
             if (pz > 1.0) { pz = 1.0; }
-            let t = projT(f.y);
-            let sc = projScale(t);
-            let gx = projX(f.x, t);
-            let gy = projGround(p, f.y);
-            let sy = gy - pz * 190.0 * sc;
-            let psize = size * (0.26 + 0.22 * sc);
-            let depth = 0.52 + 0.30 * t;
+            const t = projT(f.y);
+            const sc = projScale(t);
+            const gx = projX(f.x, t);
+            const gy = projGround(p, f.y);
+            const sy = gy - pz * 190.0 * sc;
+            const psize = size * (0.26 + 0.22 * sc);
+            const depth = 0.52 + 0.30 * t;
             pushParticle(p, gx, sy, depth, psize, f.rgb, alpha);
             i += 1;
         }
@@ -588,19 +588,19 @@ fn Absf(v: float64) -> float64 {
 }
 
 fn Dist2(x0: float64, y0: float64, x1: float64, y1: float64) -> float64 {
-    let dx = x0 - x1;
-    let dy = y0 - y1;
+    const dx = x0 - x1;
+    const dy = y0 - y1;
     return dx * dx + dy * dy;
 }
 
 fn SegDist2(px: float64, py: float64, x0: float64, y0: float64, x1: float64, y1: float64) -> float64 {
-    let vx = x1 - x0;
-    let vy = y1 - y0;
+    const vx = x1 - x0;
+    const vy = y1 - y0;
     var t = ((px - x0) * vx + (py - y0) * vy) / (vx * vx + vy * vy + 0.001);
     if (t < 0.0) { t = 0.0; }
     if (t > 1.0) { t = 1.0; }
-    let qx = x0 + vx * t;
-    let qy = y0 + vy * t;
+    const qx = x0 + vx * t;
+    const qy = y0 + vy * t;
     return Dist2(px, py, qx, qy);
 }
 
@@ -613,7 +613,7 @@ pub fn InputNone() -> InputState {
 }
 
 fn NewCooldowns() -> List<int64> {
-    let c: List<int64> = List.New();
+    const c: List<int64> = List.New();
     c.Push(14);
     c.Push(10);
     c.Push(22);
@@ -622,12 +622,12 @@ fn NewCooldowns() -> List<int64> {
 }
 
 pub fn NewStateSeed(seed: int64) -> GameState {
-    let es: List<Enemy> = List.New();
-    let bs: List<Bullet> = List.New();
-    let ds: List<Drop> = List.New();
-    let fs: List<Fx> = List.New();
-    let opts: List<int64> = List.New();
-    let taken: List<int64> = List.New();
+    const es: List<Enemy> = List.New();
+    const bs: List<Bullet> = List.New();
+    const ds: List<Drop> = List.New();
+    const fs: List<Fx> = List.New();
+    const opts: List<int64> = List.New();
+    const taken: List<int64> = List.New();
     return new GameState {
         x: 375.0, y: 830.0, facing: 1, moving: 0,
         hp: 120, max_hp: 120,
@@ -663,7 +663,7 @@ fn CopyState(prev: GameState, advance: bool) -> GameState {
     var bs: List<Bullet> = List.New();
     i = 0;
     while (i < prev.bullets.Len()) {
-        let b = prev.bullets.Get(i as int32);
+        const b = prev.bullets.Get(i as int32);
         bs.Push(new Bullet { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz,
             life: b.life, age: b.age, kind: b.kind, pierce: b.pierce,
             size: b.size, rgb: b.rgb, dead: b.dead });
@@ -672,14 +672,14 @@ fn CopyState(prev: GameState, advance: bool) -> GameState {
     var ds: List<Drop> = List.New();
     i = 0;
     while (i < prev.drops.Len()) {
-        let d = prev.drops.Get(i as int32);
+        const d = prev.drops.Get(i as int32);
         ds.Push(new Drop { x: d.x, y: d.y, z: d.z, vz: d.vz, kind: d.kind, life: d.life, dead: d.dead });
         i += 1;
     }
     var fs: List<Fx> = List.New();
     i = 0;
     while (i < prev.fx.Len()) {
-        let f = prev.fx.Get(i as int32);
+        const f = prev.fx.Get(i as int32);
         if (advance && f.life > 1) {
             fs.Push(new Fx { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz,
                 life: f.life - 1, max_life: f.max_life, size0: f.size0, size1: f.size1,
@@ -697,7 +697,7 @@ fn CopyState(prev: GameState, advance: bool) -> GameState {
     var taken: List<int64> = List.New();
     i = 0;
     while (i < prev.picks.Len()) { taken.Push(prev.picks.Get(i as int32)); i += 1; }
-    let cds: List<int64> = List.New();
+    const cds: List<int64> = List.New();
     i = 0;
     while (i < prev.wcd.Len()) { cds.Push(prev.wcd.Get(i as int32)); i += 1; }
     return new GameState {
@@ -739,9 +739,9 @@ fn NearestEnemy(s: GameState) -> int64 {
     var idx: int64 = -1;
     var i: int64 = 0;
     while (i < s.enemies.Len()) {
-        let e = s.enemies.Get(i as int32);
+        const e = s.enemies.Get(i as int32);
         if (!e.dead) {
-            let d = Dist2(s.x, s.y, e.x, e.y);
+            const d = Dist2(s.x, s.y, e.x, e.y);
             if (d < best) { best = d; idx = i; }
         }
         i += 1;
@@ -762,9 +762,9 @@ fn WeaponTarget(s: GameState, wi: int64) -> int64 {
     var i3: int64 = -1;
     var i: int64 = 0;
     while (i < s.enemies.Len()) {
-        let e = s.enemies.Get(i as int32);
+        const e = s.enemies.Get(i as int32);
         if (!e.dead) {
-            let d = Dist2(s.x, s.y, e.x, e.y);
+            const d = Dist2(s.x, s.y, e.x, e.y);
             if (d < b0) {
                 b3 = b2; i3 = i2; b2 = b1; i2 = i1; b1 = b0; i1 = i0; b0 = d; i0 = i;
             } else if (d < b1) {
@@ -797,9 +797,9 @@ fn NearestUnvisited(s: GameState, x: float64, y: float64, seen: List<int64>) -> 
     var idx: int64 = -1;
     var i: int64 = 0;
     while (i < s.enemies.Len()) {
-        let e = s.enemies.Get(i as int32);
+        const e = s.enemies.Get(i as int32);
         if (!e.dead && !Visited(seen, i)) {
-            let d = Dist2(x, y, e.x, e.y);
+            const d = Dist2(x, y, e.x, e.y);
             if (d < best) { best = d; idx = i; }
         }
         i += 1;
@@ -810,9 +810,9 @@ fn NearestUnvisited(s: GameState, x: float64, y: float64, seen: List<int64>) -> 
 fn DamageArea(s: GameState, x: float64, y: float64, radius: float64, dmg: int64) {
     var i: int64 = 0;
     while (i < s.enemies.Len()) {
-        let e = s.enemies.Get(i as int32);
+        const e = s.enemies.Get(i as int32);
         if (!e.dead) {
-            let rr = radius + e.r * 0.5;
+            const rr = radius + e.r * 0.5;
             if (Dist2(x, y, e.x, e.y) < rr * rr) {
                 DamageEnemy(s, i, dmg);
             }
@@ -876,10 +876,10 @@ fn DamageEnemy(s: GameState, ei: int64, dmg: int64) {
 }
 
 fn AimVector(s: GameState, target: Enemy) -> List<float64> {
-    let out: List<float64> = List.New();
-    let tx = target.x - s.x;
-    let ty = target.y - s.y;
-    let d = Math.Sqrt(tx * tx + ty * ty);
+    const out: List<float64> = List.New();
+    const tx = target.x - s.x;
+    const ty = target.y - s.y;
+    const d = Math.Sqrt(tx * tx + ty * ty);
     var ux = 0.0;
     var uy = -1.0;
     if (d > 0.001) { ux = tx / d; uy = ty / d; }
@@ -917,14 +917,14 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
             Burst(s, s.cloud_x, s.cloud_y, 0.3, 6, LIME, 150.0, 22, 24.0);
         }
         s.seed = RandNext(s.seed);
-        let bx = s.cloud_x + ((s.seed % 201) as float64 - 100.0);
+        const bx = s.cloud_x + ((s.seed % 201) as float64 - 100.0);
         s.seed = RandNext(s.seed);
-        let by = s.cloud_y + ((s.seed % 201) as float64 - 100.0);
+        const by = s.cloud_y + ((s.seed % 201) as float64 - 100.0);
         PushFx(s, bx, by, 0.22, 10.0, -12.0, 42.0, 30, 34.0, 12.0, LIME, 0.42, 0.0);
         s.seed = RandNext(s.seed);
-        let gx = s.cloud_x + ((s.seed % 221) as float64 - 110.0);
+        const gx = s.cloud_x + ((s.seed % 221) as float64 - 110.0);
         s.seed = RandNext(s.seed);
-        let gy = s.cloud_y + ((s.seed % 221) as float64 - 110.0);
+        const gy = s.cloud_y + ((s.seed % 221) as float64 - 110.0);
         PushFx(s, gx, gy, 0.18, 0.0, 0.0, 24.0, 24, 26.0, 10.0, GREEN, 0.34, 0.0);
     }
 
@@ -939,18 +939,18 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
         }
         var wpi: int64 = 0;
         while (wpi < s.enemies.Len()) {
-            let e = s.enemies.Get(wpi as int32);
+            const e = s.enemies.Get(wpi as int32);
             if (!e.dead) {
-                let d2 = Dist2(e.x, e.y, s.well_x, s.well_y);
+                const d2 = Dist2(e.x, e.y, s.well_x, s.well_y);
                 if (d2 < 280.0 * 280.0 && d2 > 4.0) {
-                    let d = Math.Sqrt(d2);
+                    const d = Math.Sqrt(d2);
                     e.x = e.x + (s.well_x - e.x) / d * 190.0 * dt;
                     e.y = e.y + (s.well_y - e.y) / d * 190.0 * dt;
                 }
             }
             wpi += 1;
         }
-        let ang = (s.frames as float64) * 0.18;
+        const ang = (s.frames as float64) * 0.18;
         PushFx(s, s.well_x + Math.Cos(ang) * 60.0, s.well_y + Math.Sin(ang) * 60.0, 0.5,
             -Math.Sin(ang) * 210.0, Math.Cos(ang) * 210.0, 0.0, 16, 30.0, 10.0, PURPLE, 0.8, 0.0);
     }
@@ -968,7 +968,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     if (dx > 0.2) { s.facing = 1; }
     if (dx < -0.2) { s.facing = -1; }
     if (dx != 0.0 || dy != 0.0) { s.moving = 1; } else { s.moving = 0; }
-    let move = 340.0 * (1.0 + (s.speed_lvl as float64) * 0.12);
+    const move = 340.0 * (1.0 + (s.speed_lvl as float64) * 0.12);
     var nx = s.x + dx * move * dt;
     var ny = s.y + dy * move * dt;
     if (nx < 62.0) { nx = 62.0; }
@@ -986,10 +986,10 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
         var n: int64 = 0;
         while (n < count && s.enemies.Len() < MAX_ENEMIES) {
             s.seed = RandNext(s.seed);
-            let edge = s.seed % 4;
+            const edge = s.seed % 4;
             s.seed = RandNext(s.seed);
             s.seed = RandNext(s.seed);
-            let roll = s.seed % 100;
+            const roll = s.seed % 100;
             var kind: int64 = 0;
             var hp: int64 = 6 + s.wave * 2;
             var r: float64 = 30.0;
@@ -1016,7 +1016,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     // Enemy chase + slow + contact damage.
     var ei: int64 = 0;
     while (ei < s.enemies.Len()) {
-        let e = s.enemies.Get(ei as int32);
+        const e = s.enemies.Get(ei as int32);
         if (!e.dead) {
             if (e.flash > 0) { e.flash = e.flash - 1; }
             var spd = e.speed;
@@ -1024,11 +1024,11 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
                 e.slow = e.slow - 1;
                 spd = spd * 0.45;
             }
-            let tx = s.x - e.x;
-            let ty = s.y - e.y;
-            let d2 = tx * tx + ty * ty;
+            const tx = s.x - e.x;
+            const ty = s.y - e.y;
+            const d2 = tx * tx + ty * ty;
             if (d2 > 1.0) {
-                let inv = 1.0 / Math.Sqrt(d2);
+                const inv = 1.0 / Math.Sqrt(d2);
                 e.x = e.x + tx * inv * spd * dt;
                 e.y = e.y + ty * inv * spd * dt;
             }
@@ -1051,7 +1051,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     // Tick all 4 weapon cooldowns, then fire ready weapons.
     var wi: int64 = 0;
     while (wi < s.wcd.Len()) {
-        let cd = s.wcd.Get(wi as int32);
+        const cd = s.wcd.Get(wi as int32);
         if (cd > 0) { s.wcd.Set(wi as int32, cd - 1); }
         wi += 1;
     }
@@ -1059,7 +1059,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
         wi = 0;
         while (wi < WEAPON_COUNT) {
             if (s.wcd.Get(wi as int32) <= 0) {
-                let ni = WeaponTarget(s, wi);
+                const ni = WeaponTarget(s, wi);
                 if (ni >= 0) { FireWeapon(s, wi, ni); }
                 else { s.wcd.Set(wi as int32, 6); }
             }
@@ -1070,14 +1070,14 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     // 3D particle bullets: advance, special motion, collide, explode.
     var bi: int64 = 0;
     while (bi < s.bullets.Len()) {
-        let b = s.bullets.Get(bi as int32);
+        const b = s.bullets.Get(bi as int32);
         b.age = b.age + 1;
         if (b.kind == 6) {
             b.z = 0.72 + 0.14 * Math.Sin((b.age as float64) * 0.24);
             if (b.age > 20) {
-                let tx = s.x - b.x;
-                let ty = s.y - b.y;
-                let d = Math.Sqrt(tx * tx + ty * ty);
+                const tx = s.x - b.x;
+                const ty = s.y - b.y;
+                const d = Math.Sqrt(tx * tx + ty * ty);
                 if (d > 0.001) {
                     b.vx = tx / d * 760.0;
                     b.vy = ty / d * 760.0;
@@ -1108,7 +1108,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
         var hit: bool = false;
         ei = 0;
         while (ei < s.enemies.Len() && !hit) {
-            let e = s.enemies.Get(ei as int32);
+            const e = s.enemies.Get(ei as int32);
             if (!e.dead && Dist2(b.x, b.y, e.x, e.y) < (e.r + 14.0) * (e.r + 14.0)) {
                 if (b.kind == 6) {
                     if (b.pierce == 0) {
@@ -1183,7 +1183,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     var nb: List<Bullet> = List.New();
     bi = 0;
     while (bi < s.bullets.Len()) {
-        let b = s.bullets.Get(bi as int32);
+        const b = s.bullets.Get(bi as int32);
         if (!b.dead) { nb.Push(b); }
         bi += 1;
     }
@@ -1193,26 +1193,26 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     var ne: List<Enemy> = List.New();
     ei = 0;
     while (ei < s.enemies.Len()) {
-        let e = s.enemies.Get(ei as int32);
+        const e = s.enemies.Get(ei as int32);
         if (!e.dead) { ne.Push(e); }
         ei += 1;
     }
     s.enemies = ne;
 
     // Drops fall, magnet, pick up.
-    let magnet = 130.0 + (s.magnet_lvl as float64) * 46.0;
+    const magnet = 130.0 + (s.magnet_lvl as float64) * 46.0;
     var di: int64 = 0;
     while (di < s.drops.Len()) {
-        let d = s.drops.Get(di as int32);
+        const d = s.drops.Get(di as int32);
         d.vz = d.vz - 320.0 * dt;
         d.z = d.z + d.vz * dt;
         if (d.z < 0.1) { d.z = 0.1; d.vz = 80.0; }
         d.life = d.life - 1;
-        let ddx = s.x - d.x;
-        let ddy = s.y - d.y;
-        let dd = ddx * ddx + ddy * ddy;
+        const ddx = s.x - d.x;
+        const ddy = s.y - d.y;
+        const dd = ddx * ddx + ddy * ddy;
         if (dd < magnet * magnet) {
-            let inv = 1.0 / Math.Sqrt(dd + 0.01);
+            const inv = 1.0 / Math.Sqrt(dd + 0.01);
             d.x = d.x + ddx * inv * 540.0 * dt;
             d.y = d.y + ddy * inv * 540.0 * dt;
         }
@@ -1233,7 +1233,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     var nd: List<Drop> = List.New();
     di = 0;
     while (di < s.drops.Len()) {
-        let d = s.drops.Get(di as int32);
+        const d = s.drops.Get(di as int32);
         if (!d.dead) { nd.Push(d); }
         di += 1;
     }
@@ -1242,7 +1242,7 @@ pub fn Step(prev: GameState, inp: InputState, dt: float64) -> GameState {
     // 3D particles integrate and bounce on the arena floor.
     var fi: int64 = 0;
     while (fi < s.fx.Len()) {
-        let f = s.fx.Get(fi as int32);
+        const f = s.fx.Get(fi as int32);
         f.vz = f.vz - f.gravity * dt;
         f.x = f.x + f.vx * dt;
         f.y = f.y + f.vy * dt;
@@ -1267,13 +1267,13 @@ pub fn AutoInput(s: GameState) -> InputState {
     var best: float64 = 999999999.0;
     var i: int64 = 0;
     while (i < s.enemies.Len()) {
-        let e = s.enemies.Get(i as int32);
-        let d = Dist2(s.x, s.y, e.x, e.y);
+        const e = s.enemies.Get(i as int32);
+        const d = Dist2(s.x, s.y, e.x, e.y);
         if (d < best) { best = d; nearest = i; }
         i += 1;
     }
     if (nearest >= 0 && best < 240.0 * 240.0) {
-        let e = s.enemies.Get(nearest as int32);
+        const e = s.enemies.Get(nearest as int32);
         return InputNew(s.y < e.y, s.y > e.y, s.x < e.x, s.x > e.x);
     }
     if (s.y > 880.0) { return InputNew(true, false, false, false); }
@@ -1285,10 +1285,10 @@ pub fn AutoInput(s: GameState) -> InputState {
 
 pub fn start(speed: int64) -> Session {
     Logger.Debug("gameplay.start speed={speed}");
-    let info: List<float64> = List.New();
+    const info: List<float64> = List.New();
     while (info.Len() < 68) { info.Push(0.0); }
-    let batch: List<float64> = List.New();
-    let fxbuf: List<float64> = List.New();
+    const batch: List<float64> = List.New();
+    const fxbuf: List<float64> = List.New();
     return new Session { state: NewState(), speed: speed, info: info, batch: batch, fxbuf: fxbuf, w: W, h: H,
         safe_top: 0.0, safe_bottom: 0.0, safe_left: 0.0, safe_right: 0.0,
         cap_left: 0.0, cap_top: 0.0, cap_right: 0.0, cap_bottom: 0.0,
@@ -1357,11 +1357,11 @@ fn glow(p: Session, x: float64, y: float64, w: float64, h: float64, rgb: int64, 
 }
 
 fn textWidth(text: string, size: float64) -> float64 {
-    let zs = ZhChars();
+    const zs = ZhChars();
     var w = 0.0;
     var i: int32 = 0;
     while (i < text.Len()) {
-        let ch = text.Substr(i, 1);
+        const ch = text.Substr(i, 1);
         if (zs.IndexOf(ch) >= 0) { w += size * 0.94; }
         else if (ch == " ") { w += size * 0.36; }
         else { w += size * 0.66; }
@@ -1372,21 +1372,21 @@ fn textWidth(text: string, size: float64) -> float64 {
 
 // Mixed UTF-8 (Chinese glyph tiles 96..199) + ASCII bitmap font tiles 32..68.
 fn label(p: Session, text: string, x: float64, y: float64, size: float64, color: int64) {
-    let zs = ZhChars();
-    let asc = AsciiChars();
-    let total = textWidth(text, size);
+    const zs = ZhChars();
+    const asc = AsciiChars();
+    const total = textWidth(text, size);
     var cx = x - total * 0.5;
     var i: int32 = 0;
     while (i < text.Len()) {
-        let ch = text.Substr(i, 1);
-        let zid = zs.IndexOf(ch);
+        const ch = text.Substr(i, 1);
+        const zid = zs.IndexOf(ch);
         if (zid >= 0) {
             draw(p, 96 + zid, cx + size * 0.47, y, size, size, color, 1.0, 0.0);
             cx += size * 0.94;
         } else if (ch == " ") {
             cx += size * 0.36;
         } else {
-            let aid = asc.IndexOf(ch);
+            const aid = asc.IndexOf(ch);
             if (aid >= 0) {
                 draw(p, 32 + aid, cx + size * 0.33, y, size, size, color, 1.0, 0.0);
                 cx += size * 0.66;
@@ -1441,7 +1441,7 @@ fn depthEase(t: float64) -> float64 {
 }
 
 fn projGround(p: Session, y: float64) -> float64 {
-    let t = projT(y);
+    const t = projT(y);
     return p.arena_top + (p.arena_bottom - p.arena_top) * (0.06 + 0.94 * depthEase(t));
 }
 
@@ -1458,30 +1458,30 @@ fn depthScale(p: Session, y: float64) -> float64 {
 }
 
 fn groundGlow(p: Session, wx: float64, wy: float64, width: float64, rgb: int64, alpha: float64) {
-    let t = projT(wy);
-    let sc = projScale(t);
-    let gx = projX(wx, t);
-    let gy = projGround(p, wy);
-    let w = width * sc;
+    const t = projT(wy);
+    const sc = projScale(t);
+    const gx = projX(wx, t);
+    const gy = projGround(p, wy);
+    const w = width * sc;
     glow(p, gx, gy, w, w * 0.38, rgb, alpha);
 }
 
 // Ground-prop billboard: soft elliptical shadow + upright 2D sprite.
 fn prop(p: Session, tile: int64, wx: float64, wy: float64, baseSize: float64, tint: int64, alpha: float64) {
-    let t = projT(wy);
-    let sc = projScale(t);
-    let gx = projX(wx, t);
-    let gy = projGround(p, wy);
-    let s = baseSize * sc;
+    const t = projT(wy);
+    const sc = projScale(t);
+    const gx = projX(wx, t);
+    const gy = projGround(p, wy);
+    const s = baseSize * sc;
     glow(p, gx, gy, s * 0.76, s * 0.27, Rgb(4,9,7), 0.55);
     draw(p, tile, gx, gy - s * 0.45, s, s, tint, alpha, 0.0);
 }
 
 fn arena(p: Session) {
-    let top = p.arena_top;
-    let bot = p.arena_bottom;
-    let mid = (top + bot) * 0.5;
-    let hh = bot - top;
+    const top = p.arena_top;
+    const bot = p.arena_bottom;
+    const mid = (top + bot) * 0.5;
+    const hh = bot - top;
     // Deep forest night backdrop.
     rect(p, 375.0, top * 0.5, 750.0, top + 4.0, Rgb(17,29,25), 1.0);
     rect(p, 375.0, (top + bot) * 0.5, 750.0, hh + 4.0, Rgb(8,15,13), 1.0);
@@ -1508,17 +1508,17 @@ fn arena(p: Session) {
 }
 
 fn fireSparks(p: Session, wx: float64, wy: float64) {
-    let s = p.state;
-    let t = projT(wy);
-    let sc = projScale(t);
-    let gx = projX(wx, t);
-    let gy = projGround(p, wy);
+    const s = p.state;
+    const t = projT(wy);
+    const sc = projScale(t);
+    const gx = projX(wx, t);
+    const gy = projGround(p, wy);
     var k: int64 = 0;
     while (k < 3) {
-        let ph = (((s.frames * 3 + k * 23) % 70) as float64) / 70.0;
-        let sx = gx + Math.Sin(((s.frames + k * 30) as float64) * 0.11) * 11.0 * sc;
-        let sy = gy - (44.0 + ph * 104.0) * sc;
-        let ss = 15.0 * sc * (1.0 - ph * 0.55);
+        const ph = (((s.frames * 3 + k * 23) % 70) as float64) / 70.0;
+        const sx = gx + Math.Sin(((s.frames + k * 30) as float64) * 0.11) * 11.0 * sc;
+        const sy = gy - (44.0 + ph * 104.0) * sc;
+        const ss = 15.0 * sc * (1.0 - ph * 0.55);
         glow(p, sx, sy, ss, ss, YELLOW, 0.55 * (1.0 - ph));
         k += 1;
     }
@@ -1526,18 +1526,18 @@ fn fireSparks(p: Session, wx: float64, wy: float64) {
 
 // 2D light pools on the ground before sprites (soft ellipses, flicker).
 fn lights(p: Session) {
-    let s = p.state;
-    let top = p.arena_top;
-    let bot = p.arena_bottom;
-    let mid = (top + bot) * 0.5;
-    let clock = s.frames as float64;
+    const s = p.state;
+    const top = p.arena_top;
+    const bot = p.arena_bottom;
+    const mid = (top + bot) * 0.5;
+    const clock = s.frames as float64;
     // Cool moon wash over the center clearing.
     groundGlow(p, 375.0, 850.0, 820.0, Rgb(136,168,178), 0.14);
     // Campfires with warm flickering 2D light pools.
-    let f1 = 0.86 + 0.14 * Math.Sin(clock * 0.27);
+    const f1 = 0.86 + 0.14 * Math.Sin(clock * 0.27);
     groundGlow(p, 118.0, 505.0, 500.0 * f1, ORANGE, 0.27);
     groundGlow(p, 118.0, 505.0, 260.0 * f1, GOLD, 0.25);
-    let f2 = 0.86 + 0.14 * Math.Sin(clock * 0.31 + 1.7);
+    const f2 = 0.86 + 0.14 * Math.Sin(clock * 0.31 + 1.7);
     groundGlow(p, 632.0, 548.0, 470.0 * f2, ORANGE, 0.25);
     groundGlow(p, 632.0, 548.0, 240.0 * f2, GOLD, 0.23);
     // Cyan player lantern aura + weapon-tinted pulse.
@@ -1555,25 +1555,25 @@ fn lights(p: Session) {
     // Fireflies drifting across the clearing (2D light motes).
     var i: int64 = 0;
     while (i < 9) {
-        let mx = 60.0 + ((i * 137 + s.frames / 3) % 630) as float64;
-        let my = top + 90.0 + ((i * 211 + s.frames) % 520) as float64;
-        let px = 375.0 + (mx - 375.0) * (0.74 + 0.24 * ((my - top) / (bot - top + 1.0)));
-        let pulse = 0.22 + 0.10 * Math.Sin(clock * 0.13 + (i as float64));
-        let ms = 22.0 + ((i % 3) as float64) * 5.0;
+        const mx = 60.0 + ((i * 137 + s.frames / 3) % 630) as float64;
+        const my = top + 90.0 + ((i * 211 + s.frames) % 520) as float64;
+        const px = 375.0 + (mx - 375.0) * (0.74 + 0.24 * ((my - top) / (bot - top + 1.0)));
+        const pulse = 0.22 + 0.10 * Math.Sin(clock * 0.13 + (i as float64));
+        const ms = 22.0 + ((i % 3) as float64) * 5.0;
         glow(p, px, my, ms, ms, YELLOW, pulse);
         i += 1;
     }
 }
 
 fn decorBack(p: Session) {
-    let s = p.state;
-    let clock = s.frames as float64;
+    const s = p.state;
+    const clock = s.frames as float64;
     // Distant silhouette pine belt at the horizon.
     var i: int64 = 0;
     while (i < 13) {
-        let fx = -24.0 + (i as float64) * 66.0 + ((i * 37) % 17) as float64;
-        let fy = 292.0 + (((i * 53) % 34) as float64);
-        let ts = 152.0 + (((i * 7) % 3) as float64) * 16.0;
+        const fx = -24.0 + (i as float64) * 66.0 + ((i * 37) % 17) as float64;
+        const fy = 292.0 + (((i * 53) % 34) as float64);
+        const ts = 152.0 + (((i * 7) % 3) as float64) * 16.0;
         prop(p, 200, fx, fy, ts, Rgb(112,140,134), 1.0);
         i += 1;
     }
@@ -1591,23 +1591,23 @@ fn decorBack(p: Session) {
     // Two campfires near the upper corners.
     prop(p, 206, 118.0, 505.0, 120.0, WHITE, 1.0);
     prop(p, 206, 632.0, 548.0, 112.0, WHITE, 1.0);
-    let t1 = projT(505.0);
-    let s1 = projScale(t1);
+    const t1 = projT(505.0);
+    const s1 = projScale(t1);
     glow(p, projX(118.0, t1), projGround(p, 505.0) - 62.0 * s1, 118.0 * s1, 118.0 * s1, ORANGE, 0.30 + 0.10 * Math.Sin(clock * 0.27));
-    let t2 = projT(548.0);
-    let s2 = projScale(t2);
+    const t2 = projT(548.0);
+    const s2 = projScale(t2);
     glow(p, projX(632.0, t2), projGround(p, 548.0) - 58.0 * s2, 110.0 * s2, 110.0 * s2, ORANGE, 0.30 + 0.10 * Math.Sin(clock * 0.31 + 1.7));
     fireSparks(p, 118.0, 505.0);
     fireSparks(p, 632.0, 548.0);
     // Scattered forest floor clutter (grass, flowers, rocks, mushrooms, bushes, logs).
     i = 0;
     while (i < 30) {
-        let gx = 40.0 + ((i * 97 + 13) % 664) as float64;
-        let gy = 330.0 + ((i * 173 + 57) % 1040) as float64;
-        let cdx = gx - 375.0;
-        let cdy = gy - 830.0;
+        const gx = 40.0 + ((i * 97 + 13) % 664) as float64;
+        const gy = 330.0 + ((i * 173 + 57) % 1040) as float64;
+        const cdx = gx - 375.0;
+        const cdy = gy - 830.0;
         if (cdx * cdx + cdy * cdy > 120.0 * 120.0) {
-            let m = i % 7;
+            const m = i % 7;
             var tile: int64 = 201;
             var sz = 54.0;
             var tint = WHITE;
@@ -1638,8 +1638,8 @@ fn decorFront(p: Session) {
 // the sprite is horizontally stretched / vertically squashed. maxDim is the
 // desired on-screen size of the content's longest side.
 fn drawSprite(p: Session, tile: int64, cx: float64, cy: float64, maxDim: float64, dir: float64, alpha: float64) {
-    let hq = maxDim * (1108.0 / 488.0);
-    let wq = hq * (512.0 / 1108.0);
+    const hq = maxDim * (1108.0 / 488.0);
+    const wq = hq * (512.0 / 1108.0);
     draw(p, tile, cx, cy, wq * dir, hq, WHITE, alpha, 0.0);
 }
 
@@ -1650,14 +1650,14 @@ fn enemyMaxDim(e: Enemy, se: float64) -> float64 {
 }
 
 fn drawPlayer(p: Session, s: GameState, bob: float64) {
-    let t = projT(s.y);
-    let sc = projScale(t);
-    let gx = projX(s.x, t);
-    let gy = projGround(p, s.y);
-    let vsz = 236.0 * sc;
+    const t = projT(s.y);
+    const sc = projScale(t);
+    const gx = projX(s.x, t);
+    const gy = projGround(p, s.y);
+    const vsz = 236.0 * sc;
     var fade = 1.0;
     if (s.hurt_cd % 8 > 3) { fade = 0.45; }
-    let cy = gy - vsz * 0.5 - 2.0 * sc + bob * 1.2;
+    const cy = gy - vsz * 0.5 - 2.0 * sc + bob * 1.2;
     var dir = 1.0;
     if (s.facing < 0) { dir = -1.0; }
     // Seedream 5.5 4-frame walk cycle (HD layers 8..11) or idle breathing.
@@ -1673,17 +1673,17 @@ fn drawBullets(p: Session, s: GameState) {
     if (s.status != "play") { return; }
     var i: int64 = 0;
     while (i < s.bullets.Len()) {
-        let b = s.bullets.Get(i as int32);
-        let t = projT(b.y);
-        let sc = projScale(t);
-        let gx = projX(b.x, t);
-        let gy = projGround(p, b.y);
+        const b = s.bullets.Get(i as int32);
+        const t = projT(b.y);
+        const sc = projScale(t);
+        const gx = projX(b.x, t);
+        const gy = projGround(p, b.y);
         var zc = b.z;
         if (zc < 0.0) { zc = 0.0; }
         if (zc > 0.96) { zc = 0.96; }
-        let sy = gy - zc * 190.0 * sc;
-        let ps = 0.62 + 0.38 * sc;
-        let ang = Math.Atan2(b.vy, b.vx);
+        const sy = gy - zc * 190.0 * sc;
+        const ps = 0.62 + 0.38 * sc;
+        const ang = Math.Atan2(b.vy, b.vx);
         var layer: int64 = 28;
         var dmax = 92.0 * ps;
         var rot = ang;
@@ -1698,35 +1698,35 @@ fn drawBullets(p: Session, s: GameState) {
             layer = 31;
             dmax = 112.0 * ps;
         }
-        let hq = dmax * (1108.0 / 488.0);
-        let wq = hq * (512.0 / 1108.0);
+        const hq = dmax * (1108.0 / 488.0);
+        const wq = hq * (512.0 / 1108.0);
         draw(p, 4096 + layer, gx, sy, wq, hq, WHITE, 1.0, rot);
         i += 1;
     }
 }
 
 fn world(p: Session) {
-    let s = p.state;
-    let clock = (s.frames % 3600) as float64;
-    let bob = Math.Sin(clock * 0.16);
+    const s = p.state;
+    const clock = (s.frames % 3600) as float64;
+    const bob = Math.Sin(clock * 0.16);
     // Full-screen hand-drawn gothic clearing backdrop (HD layer 0).
     draw(p, 4096, 375.0, 812.0, 750.0, 1624.0, WHITE, 1.0, 0.0);
 
     // Animated campfire (Seedream 5.5 4-frame flame loop, HD layers 24..27),
     // overlaid on the small brazier painted into the backdrop.
-    let cf: int64 = 4120 + ((s.frames / 4) % 4);
+    const cf: int64 = 4120 + ((s.frames / 4) % 4);
     drawSprite(p, cf, 593.0, 616.0, 150.0, 1.0, 1.0);
 
     // Drops sit on the ground (hand-drawn HD pickups).
     var i: int64 = 0;
     while (i < s.drops.Len()) {
-        let d = s.drops.Get(i as int32);
-        let td = projT(d.y);
-        let sd = projScale(td);
-        let dx = projX(d.x, td);
-        let gy = projGround(p, d.y);
-        let dmax = 46.0 * sd;
-        let dy = gy - dmax * 0.5 - 8.0 * sd - d.z * 44.0 * sd + bob * 2.0;
+        const d = s.drops.Get(i as int32);
+        const td = projT(d.y);
+        const sd = projScale(td);
+        const dx = projX(d.x, td);
+        const gy = projGround(p, d.y);
+        const dmax = 46.0 * sd;
+        const dy = gy - dmax * 0.5 - 8.0 * sd - d.z * 44.0 * sd + bob * 2.0;
         var dtile: int64 = 4101;
         if (d.kind == 1) { dtile = 4102; }
         drawSprite(p, dtile, dx, dy, dmax, 1.0, 1.0);
@@ -1734,16 +1734,16 @@ fn world(p: Session) {
     }
 
     // Depth-sort enemies and the player by world y (far -> near).
-    let order: List<int64> = List.New();
+    const order: List<int64> = List.New();
     i = 0;
     while (i < s.enemies.Len()) { order.Push(i); i += 1; }
     var a: int64 = 1;
     while (a < order.Len()) {
-        let key = order.Get(a as int32);
-        let ky = s.enemies.Get(key as int32).y;
+        const key = order.Get(a as int32);
+        const ky = s.enemies.Get(key as int32).y;
         var b = a - 1;
         while (b >= 0) {
-            let pb = order.Get(b as int32);
+            const pb = order.Get(b as int32);
             if (s.enemies.Get(pb as int32).y <= ky) { break; }
             order.Set((b + 1) as int32, pb);
             b -= 1;
@@ -1755,18 +1755,18 @@ fn world(p: Session) {
     var drewPlayer = false;
     i = 0;
     while (i < order.Len()) {
-        let ei = order.Get(i as int32);
-        let e = s.enemies.Get(ei as int32);
+        const ei = order.Get(i as int32);
+        const e = s.enemies.Get(ei as int32);
         if (!drewPlayer && s.y <= e.y) {
             drawPlayer(p, s, bob);
             drewPlayer = true;
         }
-        let te = projT(e.y);
-        let se = projScale(te);
-        let ex = projX(e.x, te);
-        let gy = projGround(p, e.y);
-        let dmax = enemyMaxDim(e, se);
-        let cy = gy - dmax * 0.5 - 4.0 * se + bob * 1.2;
+        const te = projT(e.y);
+        const se = projScale(te);
+        const ex = projX(e.x, te);
+        const gy = projGround(p, e.y);
+        const dmax = enemyMaxDim(e, se);
+        const cy = gy - dmax * 0.5 - 4.0 * se + bob * 1.2;
         // Seedream 5.5 4-frame enemy cycles: hound 4108..4111, crow 4112..4115, spider 4116..4119.
         var etile: int64 = 4108 + ((s.frames / 4 + ei) % 4);
         if (e.kind == 1) { etile = 4112 + ((s.frames / 3 + ei) % 4); }
@@ -1835,14 +1835,14 @@ fn shopIcon(id: int64) -> int64 {
 }
 
 fn hud(p: Session) {
-    let s = p.state;
-    let ty = p.top_bar_y;
-    let uiDark = Rgb(26,22,20);
-    let uiText = Rgb(243,233,212);
-    let uiMute = Rgb(186,172,148);
+    const s = p.state;
+    const ty = p.top_bar_y;
+    const uiDark = Rgb(26,22,20);
+    const uiText = Rgb(243,233,212);
+    const uiMute = Rgb(186,172,148);
 
     // Safe-band language switch chip (top-left; capsule sits top-right).
-    let band = ty - 64.0;
+    const band = ty - 64.0;
     var chipY = band - 24.0;
     if (chipY < 28.0) { chipY = 28.0; }
     panel(p, 86.0, chipY, 116.0, 38.0, uiDark, 0.94);
@@ -1854,7 +1854,7 @@ fn hud(p: Session) {
     rect(p, 375.0, ty - 58.0, 706.0, 4.0, GOLD, 0.62);
     icon(p, 14, 66.0, ty - 18.0, 44.0, 1.0);
     rect(p, 270.0, ty - 26.0, 288.0, 24.0, Rgb(56,40,35), 1.0);
-    let hpw = 284.0 * (s.hp as float64) / (s.max_hp as float64);
+    const hpw = 284.0 * (s.hp as float64) / (s.max_hp as float64);
     if (hpw > 0.0) { rect(p, 270.0 + (284.0 - hpw) * 0.5, ty - 24.0, hpw, 20.0, RED, 1.0); }
     label(p, ToString(s.hp) + "/" + ToString(s.max_hp), 270.0, ty - 9.0, 24.0, WHITE);
 
@@ -1877,18 +1877,18 @@ fn hud(p: Session) {
     label(p, T(p, "武器 " + weaponNameZh(s.last_weapon), "WEAPON " + weaponNameEn(s.last_weapon)), 375.0, ty + 74.0, 19.0, uiText);
 
     // Bottom dock with 4-weapon rack.
-    let dy = p.dock_y;
+    const dy = p.dock_y;
     panel(p, 375.0, dy, 710.0, 136.0, uiDark, 0.94);
     rect(p, 375.0, dy - 62.0, 700.0, 3.0, GOLD, 0.5);
     panel(p, 64.0, dy - 42.0, 96.0, 40.0, CYAN, 0.95);
     label(p, T(p, "等级" + ToString(s.level), "LV " + ToString(s.level)), 64.0, dy - 42.0, 20.0, INK);
     var wi: int64 = 0;
     while (wi < WEAPON_COUNT) {
-        let wx = 165.0 + (wi as float64) * 132.0;
-        let col = weaponColor(wi);
+        const wx = 165.0 + (wi as float64) * 132.0;
+        const col = weaponColor(wi);
         panel(p, wx, dy - 42.0, 58.0, 58.0, col, 0.55);
         icon(p, weaponTile(wi), wx, dy - 42.0, 40.0, 1.0);
-        let cd = s.wcd.Get(wi as int32);
+        const cd = s.wcd.Get(wi as int32);
         var ratio = 1.0 - (cd as float64) / 110.0;
         if (ratio < 0.0) { ratio = 0.0; }
         if (ratio > 1.0) { ratio = 1.0; }
@@ -1926,8 +1926,8 @@ fn hud(p: Session) {
     }
     var i: int32 = 0;
     while (i < 3) {
-        let id = s.choices.Get(i) as int32;
-        let x = 145.0 + (i as float64) * 230.0;
+        const id = s.choices.Get(i) as int32;
+        const x = 145.0 + (i as float64) * 230.0;
         panel(p, x, 820.0, 204.0, 300.0, shopBorder(i), 1.0);
         panel(p, x, 820.0, 194.0, 290.0, PANEL, 1.0);
         panel(p, x, 718.0, 84.0, 48.0, GOLD, 1.0);
@@ -1980,32 +1980,32 @@ fn uiBar(p: Session, x: float64, y: float64, w: float64, h: float64, ratio: floa
 }
 
 fn buildUI(p: Session) {
-    let s = p.state;
-    let ty = p.top_bar_y;
-    let uiDark = Rgb(26,22,20);
-    let uiText = Rgb(243,233,212);
-    let uiMute = Rgb(186,172,148);
+    const s = p.state;
+    const ty = p.top_bar_y;
+    const uiDark = Rgb(26,22,20);
+    const uiText = Rgb(243,233,212);
+    const uiMute = Rgb(186,172,148);
     // Enemy health bars projected into overlay space.
     var ei: int64 = 0;
     while (ei < s.enemies.Len()) {
-        let e = s.enemies.Get(ei as int32);
+        const e = s.enemies.Get(ei as int32);
         if (e.hp < e.hp_max) {
-            let te = projT(e.y);
-            let se = projScale(te);
-            let ex = projX(e.x, te);
-            let gy = projGround(p, e.y);
-            let dmax = enemyMaxDim(e, se);
+            const te = projT(e.y);
+            const se = projScale(te);
+            const ex = projX(e.x, te);
+            const gy = projGround(p, e.y);
+            const dmax = enemyMaxDim(e, se);
             var bw = dmax * 0.58;
             if (bw < 34.0) { bw = 34.0; }
             var barTop = dmax * 0.72;
             if (e.kind == 1) { barTop = dmax * 1.04; }
-            let by = gy - barTop - 4.0;
+            const by = gy - barTop - 4.0;
             uiBar(p, ex, by, bw, 8.0, (e.hp as float64) / (e.hp_max as float64));
         }
         ei += 1;
     }
     // Safe-band language switch (top-left; WeChat capsule is top-right).
-    let band = ty - 64.0;
+    const band = ty - 64.0;
     var chipY = band - 24.0;
     if (chipY < 34.0) { chipY = 34.0; }
     uiLang(p, 82.0, chipY, 112.0, 40.0);
@@ -2014,7 +2014,7 @@ fn buildUI(p: Session) {
     uiPanel(p, 375.0, ty, 710.0, 126.0, uiDark, 0, 0.94);
     uiPanel(p, 375.0, ty - 60.0, 698.0, 3.0, GOLD, 4, 0.55);
     uiPanel(p, 285.0, ty - 22.0, 310.0, 28.0, Rgb(56,40,35), 3, 1.0);
-    let hpw = 300.0 * (s.hp as float64) / (s.max_hp as float64);
+    const hpw = 300.0 * (s.hp as float64) / (s.max_hp as float64);
     if (hpw > 0.0) { uiPanel(p, 285.0, ty - 22.0, hpw, 22.0, RED, 4, 1.0); }
     uiText(p, 2, s.hp as float64, s.max_hp as float64, 285.0, ty - 22.0, 21.0, WHITE, 1, 1);
 
@@ -2033,16 +2033,16 @@ fn buildUI(p: Session) {
     uiText(p, 4, s.last_weapon as float64, 0.0, 375.0, ty + 78.0, 18.0, uiText, 1, 1);
 
     // Bottom dock + Brotato-style 4 weapon slots.
-    let dy = p.dock_y;
+    const dy = p.dock_y;
     uiPanel(p, 375.0, dy, 710.0, 136.0, uiDark, 0, 0.94);
     uiPanel(p, 375.0, dy - 64.0, 696.0, 3.0, GOLD, 4, 0.5);
     uiPanel(p, 66.0, dy - 34.0, 98.0, 40.0, CYAN, 2, 0.95);
     uiText(p, 5, s.level as float64, 0.0, 66.0, dy - 34.0, 19.0, INK, 1, 1);
     var wi: int64 = 0;
     while (wi < WEAPON_COUNT) {
-        let wx = 185.0 + (wi as float64) * 128.0;
-        let col = weaponColor(wi);
-        let cd = s.wcd.Get(wi as int32);
+        const wx = 185.0 + (wi as float64) * 128.0;
+        const col = weaponColor(wi);
+        const cd = s.wcd.Get(wi as int32);
         var ratio = 1.0 - (cd as float64) / 110.0;
         if (ratio < 0.0) { ratio = 0.0; }
         if (ratio > 1.0) { ratio = 1.0; }
@@ -2078,9 +2078,9 @@ fn buildUI(p: Session) {
     var i: int32 = 0;
     while (i < 3) {
         if (i < s.choices.Len()) {
-            let id = s.choices.Get(i);
-            let x = 145.0 + (i as float64) * 230.0;
-            let border = shopBorder(i);
+            const id = s.choices.Get(i);
+            const x = 145.0 + (i as float64) * 230.0;
+            const border = shopBorder(i);
             uiPanel(p, x, 820.0, 204.0, 300.0, border, 0, 1.0);
             uiPanel(p, x, 820.0, 192.0, 288.0, Rgb(42,34,28), 1, 1.0);
             uiPanel(p, x, 700.0, 72.0, 44.0, GOLD, 2, 1.0);
@@ -2103,23 +2103,23 @@ pub fn particles(p: Session, width: int64, height: int64) {
 
 pub fn RunProof() -> Proof {
     var st = NewState();
-    let inp = InputNew(true, false, false, true);
+    const inp = InputNew(true, false, false, true);
     var i: int64 = 0;
     while (i < 540 && st.status == "play") {
         st = Step(st, inp, DT);
         i += 1;
     }
-    let pbuf = start(1);
+    const pbuf = start(1);
     pbuf.state = st;
     particles(pbuf, 750, 1624);
-    let fx = pbuf.fxbuf;
+    const fx = pbuf.fxbuf;
     return new Proof { name: "brotato3d", hash: pbuf.state.seed, wave: pbuf.state.wave, kills: pbuf.state.kills,
         level: pbuf.state.level, materials: pbuf.state.materials, enemies: pbuf.state.enemies.Len(),
         bullets: pbuf.state.bullets.Len(), particles: fx.Len() / 8, status: pbuf.state.status };
 }
 
 fn Main() {
-    let r = RunProof();
+    const r = RunProof();
     Logger.Info("brotato3d wave={r.wave} kills={r.kills} level={r.level} enemies={r.enemies} bullets={r.bullets} particles={r.particles} status={r.status}");
 }
 

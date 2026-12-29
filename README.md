@@ -62,7 +62,7 @@ pwsh -NoProfile -File "$engine/tools/player.ps1" ios -Project $project
 ## 本地纯 Wang 检查
 
 ```powershell
-$w = Join-Path (Split-Path $PWD.Path) 'wang/target/debug/wang'
+$w = (Get-Command wang -CommandType Application | Select-Object -First 1).Source
 & $w check src/main.wang
 & $w check src/gameplay.wang
 & $w test tests/Demo2d.test.wang -j 1
