@@ -2,7 +2,7 @@
 // PNG signature, non-black pixels, two-run frame_hash stability, and
 // anime/cel style assertions (tone levels, outline, palette switch).
 
-import "../src/main.wang" as Demo;
+import "../src/DemoGame.wang" as Demo;
 import "../src/Anime.wang" as AnimeModule;
 import FileSystem;
 
