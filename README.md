@@ -65,8 +65,8 @@ pwsh -NoProfile -File "$engine/tools/player.ps1" ios -Project $project
 $w = (Get-Command wang -CommandType Application | Select-Object -First 1).Source
 & $w check src/main.wang
 & $w check src/gameplay.wang
-& $w test tests/Demo2d.test.wang -j 1
-& $w test tests/gameplay.test.wang -j 1
+& $w test tests/Demo2D.test.wang -j 1
+& $w test tests/Gameplay.test.wang -j 1
 ```
 
 ## 验证边界
