@@ -649,22 +649,19 @@ pub fn Render(s: GameState, p: Anime.AnimePalette) -> Anime.AnimeFrame {
 // PNG file IO (proof layer only). Rendering core in Anime.wang never uses fs.
 // ---------------------------------------------------------------------------
 
-fn HexPair(v: int64) -> string {
-    const digits = "0123456789abcdef";
-    var x = v % 256;
-    if (x < 0) { x = x + 256; }
-    return digits.Substr((x / 16) as int32, 1) + digits.Substr((x % 16) as int32, 1);
-}
-
 fn SavePng(f: Anime.AnimeFrame, path: string) {
-    const bytes = Anime.AnimePngEncode(f);
-    var hex = "";
-    var i: int64 = 0;
-    while (i < bytes.Len()) {
-        hex = hex + HexPair(bytes.Get(i as int32));
+    const encoded = Anime.AnimePngEncode(f);
+    // Preserve the old exact modulo-256 byte contract without quadratic
+    // concatenation of a new, growing hex string for every encoded byte.
+    const packed = Bytes.New(encoded.Len());
+    var i: int32 = 0;
+    while (i < encoded.Len()) {
+        var x = encoded.Get(i) % 256;
+        if (x < 0) { x = x + 256; }
+        packed[i] = x as int32;
         i += 1;
     }
-    FileSystem.write_bytes(path, hex);
+    FileSystem.write_bytes(path, Crypto.HexEncode(packed));
 }
 
 pub fn PngHeaderOk(path: string) -> bool {
